@@ -4,7 +4,6 @@
 #include "fsm.h"
 #include "bq_comm.h"
 
-
 #ifndef LED_BUILTIN
 #define LED_BUILTIN 21
 #endif
@@ -16,15 +15,14 @@ static CAN_message_t CAN_outMsg1;
 static CAN_message_t CAN_outMsg2;
 
 // ------------- BMS Types -------------
-CurrentState    curState;
-Inputs          in;
-Outputs         out;
-
+CurrentState curState;
+Inputs in;
+Outputs out;
 
 // Registers used for verification
-#define BRIDGE_PARTID_REG   0x2120   // BQ79600 PARTID (silicon rev, 0x01 = A1 on your board)
-#define BQ616_DIR0_ADDR_REG 0x0306   // device address
-#define BQ616_PARTID_REG    0x0500   // 0x21 = BQ79616
+#define BRIDGE_PARTID_REG 0x2120   // BQ79600 PARTID (silicon rev, 0x01 = A1 on your board)
+#define BQ616_DIR0_ADDR_REG 0x0306 // device address
+#define BQ616_PARTID_REG 0x0500    // 0x21 = BQ79616
 
 static bool addrOk = false;
 
@@ -33,8 +31,8 @@ static bool addrOk = false;
 static bool checkStack(const char *name, uint16_t reg, int expected, uint8_t mask) {
     BmsStatus_t st = bqRead(STACK_READ_VAL, 0, reg, 1, NUM_STACK_DEVICES, &resp, 20);
     bool ok = (st == BMS_OK);
-    Serial.printf("  %s: got %d/%d replies (status %d, %d CRC errors)\n",
-                  name, resp.num_valid, NUM_STACK_DEVICES, (int)st, resp.crc_errors);
+    Serial.printf("  %s: got %d/%d replies (status %d, %d CRC errors)\n", name, resp.num_valid, NUM_STACK_DEVICES,
+                  (int)st, resp.crc_errors);
     for (int a = 1; a <= NUM_STACK_DEVICES; a++) {
         int want = (expected < 0) ? a : expected;
         bool good = resp.valid[a] && (resp.data[a][0] & mask) == want;
@@ -52,9 +50,9 @@ static bool checkStack(const char *name, uint16_t reg, int expected, uint8_t mas
 void setup() {
     pinMode(LED_BUILTIN, OUTPUT);
     digitalWrite(LED_BUILTIN, HIGH);
-    
+
     Serial.begin(115200);
-    delay(2000);                       
+    delay(2000);
 
     bqUartInit();
     delay(10);

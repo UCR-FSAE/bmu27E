@@ -57,3 +57,21 @@ BmsStatus_t readPowerBistResult(PowerBistResult *result) {
 
     return BMS_OK;
 }
+
+//TODO: this is to test initially if the BIST approach could work -- after use the fault summary approact
+int main(void) {
+    PowerBistResult result;
+
+    BmsStatus_t status = runPowerBist();
+    if (status != BMS_OK) return 0; //manage error
+
+    delay(13); //wait for the BIST to run
+    status = readPowerBistResult(&result);
+
+    if (result.pwrBistFail)
+        printf("BIST failed.\n");
+    else
+        printf("BIST successful.\n");
+    printf("PWR1: %x", result.faultPwr1);
+    printf("PWR2: %x", result.faultPwr2);
+}
