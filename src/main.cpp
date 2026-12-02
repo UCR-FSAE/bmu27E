@@ -65,7 +65,7 @@ void setup() {
     addrOk = bq_auto_address();
     Serial.printf("bq_auto_address(): %s\n", addrOk ? "PASS" : "FAIL");
 
-    /*FAULT TESTS */
+    /*BIST TESTS */
     Serial.println("Starting power BIST...");
     int powerResult = testPower();
 
@@ -81,6 +81,49 @@ void setup() {
         Serial.printf("OV/UV BIST did not pass (result %d).\n", ovuvResult);
     } else {
         Serial.println("Both BISTs passed.");
+    }
+
+    /* ------------------------------------------------------------------------ */
+
+    /*FAULT READING TEST*/
+    FaultSummary faultSummary[NUM_STACK_DEVICES]{};
+    FaultRegisters faultRegs{};
+
+    BmsStatus_t status = readFaultSummary(faultSummary);
+
+    if (status != BMS_OK) {
+        Serial.printf("Reading stack fault summaries failed: %d\n", (int)status);
+    } else {
+        for (int dev = 0; dev < NUM_STACK_DEVICES; ++dev) {
+            FaultSummary &f = faultSummary[dev]; //alias
+
+            Serial.printf("Device %d summary: comm=%d compADC=%d otp=%d temp=%d "
+                          "OVUV=%d power=%d protection=%d system=%d\n",
+                          dev + 1, f.communication, f.comparatorADC, f.otp, f.overTempUnderTemp,
+                          f.overVoltageUnderVoltage, f.power, f.protection, f.system);
+
+            status = handleFaultSummary(&f, &faultRegs);
+
+            if (status != BMS_OK) {
+                Serial.printf("Reading details for device %d failed: %d\n", dev + 1, (int)status);
+                continue;
+            }
+
+            if (f.overVoltageUnderVoltage) {
+                Serial.printf("  Device %d: OV1=%02X OV2=%02X UV1=%02X UV2=%02X\n", dev + 1, faultRegs.ov1[dev + 1],
+                              faultRegs.ov2[dev + 1], faultRegs.uv1[dev + 1], faultRegs.uv2[dev + 1]);
+            }
+
+            if (f.power) {
+                Serial.printf("  Device %d: PWR1=%02X PWR2=%02X PWR3=%02X\n", dev + 1, faultRegs.pwr1[dev + 1],
+                              faultRegs.pwr2[dev + 1], faultRegs.pwr3[dev + 1]);
+            }
+
+            if (f.protection) {
+                Serial.printf("  Device %d: PROT1=%02X PROT2=%02X\n", dev + 1, faultRegs.prot1[dev + 1],
+                              faultRegs.prot2[dev + 1]);
+            }
+        }
     }
 }
 
