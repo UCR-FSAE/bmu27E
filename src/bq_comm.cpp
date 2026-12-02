@@ -240,7 +240,7 @@ void bqFlushRx() {
 void bq_wake() {
     wakePing();            // RX low for WAKE_PING_US (tHLD_WAKE 2.5-3 ms)
     delay(WAKE_SETTLE_MS); // > tSU(WAKE_SHUT) max 3.5 ms
-    wakePing();            // second ping
+                           // wakePing();            // second ping
     delay(1);              // > tRST 600 us before first frame
 
     bqWrite1(SINGLE_WRITE_VAL, 0, REG_CONTROL1, CONTROL1_SEND_WAKE);

@@ -1,77 +1,145 @@
+#include <Arduino.h>
 #include "bq_comm.h"
 
 #define DIAG_PWR_CTRL 0x0337
 #define FAULT_RST1 0x0331
-#define FAULT_RST2 0x0332
+#define DIAG_STAT 0x0526
 #define FAULT_PWR1 0x0552
 #define FAULT_PWR2 0x0553
 
-// Power supply BIST -- Only checks PWR1 and PWR2 (PW3 not included)
+#define BIST_NO_RST_BIT 0x02
+#define PWR_BIST_GO_BIT 0x01
+#define DRDY_BIST_PWR_BIT 0x01
+#define PWRBIST_FAIL_BIT 0x40
 
 struct PowerBistResult {
     uint8_t faultPwr1;
     uint8_t faultPwr2;
-    bool pwrBistFail; // if 1 the BIST has failed
+    bool pwrBistFail;
 };
 
-BmsStatus_t runPowerBist();
-BmsStatus_t readPowerBistResult(PowerBistResult *result);
-bool resetFaultRST1(uint8_t bits);
+#define BQ_DEVICE_ADDR 1
 
-// call with 0x01 to reset RST_PWR
-bool resetFaultRST1(uint8_t bits) {
+static bool readOne(uint16_t reg, uint8_t *value) {
+    if (value == nullptr) return false;
 
-    bool status = bqWrite(SINGLE_WRITE_VAL, 0, FAULT_RST1, &bits, 1);
-    return status;
-}
+    BmsStatus_t status = bqRead(SINGLE_READ_VAL, BQ_DEVICE_ADDR, reg, 1, 1, &resp, 20);
 
-BmsStatus_t runPowerBist() {
-    // reset all FAULT_PWR registers before doing anything
-    if (!resetFaultRST1(0x01)) return BMS_ERR_FAULT; // probably not the right error
-
-    uint8_t value = 0x03; // BIST_NO_RST = 1, PWR_BIST_GO = 1
-    if (!bqWrite(SINGLE_WRITE_VAL, 0, DIAG_PWR_CTRL, &value, 1)) {
-        return BMS_ERR_TIMEOUT; //check right error
+    if (status != BMS_OK || !resp.valid[BQ_DEVICE_ADDR]) {
+        Serial.printf("Read 0x%04X failed: status=%d, valid[1]=%d\n", reg, (int)status, resp.valid[BQ_DEVICE_ADDR]);
+        return false;
     }
 
-    return BMS_OK;
+    *value = resp.data[BQ_DEVICE_ADDR][0];
+    return true;
 }
 
-// TODO remember to wait at least 12.1 ms to let the BIST cycle finish (this is the max time)
+static bool resetPowerFaults() {
+    uint8_t resetCommand = 0x01; // RST_PWR
+    bool ok = bqWrite(SINGLE_WRITE_VAL, 1, FAULT_RST1, &resetCommand, 1);
+
+    if (!ok) {
+        Serial.println("Writing FAULT_RST1 failed");
+    }
+    return ok;
+}
+
+static bool startPowerBist() {
+    // Clear any old results before starting.
+    if (!resetPowerFaults()) return false;
+
+    // Set BIST_NO_RST first, without starting the test yet.
+    uint8_t noReset = BIST_NO_RST_BIT;
+    if (!bqWrite(SINGLE_WRITE_VAL, 1, DIAG_PWR_CTRL, &noReset, 1)) {
+        Serial.println("Setting BIST_NO_RST failed");
+        return false;
+    }
+
+    // Start the BIST in a separate write.
+    uint8_t start = BIST_NO_RST_BIT | PWR_BIST_GO_BIT;
+    if (!bqWrite(SINGLE_WRITE_VAL, 1, DIAG_PWR_CTRL, &start, 1)) {
+        Serial.println("Starting power BIST failed");
+        return false;
+    }
+
+    return true;
+}
+
+static bool waitForPowerBist(uint32_t timeoutMs) {
+    uint32_t startTime = millis();
+
+    while ((millis() - startTime) < timeoutMs) {
+        uint8_t diagStatus;
+
+        if (!readOne(DIAG_STAT, &diagStatus)) return false;
+
+        if (diagStatus & DRDY_BIST_PWR_BIT) {
+            return true;
+        }
+
+        delay(2);
+    }
+
+    Serial.println("Timed out waiting for power BIST completion");
+    uint8_t diagCtrl = 0xFF;
+    uint8_t diagStat = 0xFF;
+
+    bool ctrlOk = readOne(DIAG_PWR_CTRL, &diagCtrl);
+    bool statOk = readOne(DIAG_STAT, &diagStat);
+
+    Serial.printf("DIAG_PWR_CTRL read %s: 0x%02X\n", ctrlOk ? "OK" : "FAILED", diagCtrl);
+    Serial.printf("DIAG_STAT read %s:     0x%02X\n", statOk ? "OK" : "FAILED", diagStat);
+
+    return false;
+}
+
 BmsStatus_t readPowerBistResult(PowerBistResult *result) {
-    if (result == nullptr) return BMS_ERR_FAULT; //to be replaced with invalid-argument status
+    if (result == nullptr) return BMS_ERR_FAULT;
 
-    // first check if the operation was successful with  FAULT_PWR2[PWRBIST_FAIL]
-    BmsStatus_t status = bqRead(SINGLE_READ_VAL, 0, FAULT_PWR2, 1, 1, &resp, 20);
-    if (status != BMS_OK) return status;
-    markOk(READ_FAULT);
+    if (!readOne(FAULT_PWR1, &result->faultPwr1)) {
+        return BMS_ERR_TIMEOUT;
+    }
 
-    result->pwrBistFail = (resp.data[0][0] & 0x40); // the bit 6 must be 0 otherwise --> fault in BIST
-    result->faultPwr2 = resp.data[0][0];
+    if (!readOne(FAULT_PWR2, &result->faultPwr2)) {
+        return BMS_ERR_TIMEOUT;
+    }
 
-    // store fault_pwr1
-    status = bqRead(SINGLE_READ_VAL, 0, FAULT_PWR1, 1, 1, &resp, 20);
-    if (status != BMS_OK) return status;
-    markOk(READ_FAULT);
-    result->faultPwr1 = resp.data[0][0];
+    result->pwrBistFail = (result->faultPwr2 & PWRBIST_FAIL_BIT) != 0;
 
     return BMS_OK;
 }
 
-//TODO: this is to test initially if the BIST approach could work -- after use the fault summary approact
-int main(void) {
-    PowerBistResult result;
+int testPower() {
+    PowerBistResult result = {};
 
-    BmsStatus_t status = runPowerBist();
-    if (status != BMS_OK) return 0; //manage error
+    if (!startPowerBist()) {
+        Serial.println("Could not start power BIST");
+        return 1;
+    }
 
-    delay(13); //wait for the BIST to run
-    status = readPowerBistResult(&result);
+    // Timeout is deliberately longer than the datasheet's 12.1 ms
+    // maximum cycle time, while completion is determined by DIAG_STAT.
+    if (!waitForPowerBist(100)) {
+        return 2;
+    }
 
-    if (result.pwrBistFail)
-        printf("BIST failed.\n");
-    else
-        printf("BIST successful.\n");
-    printf("PWR1: %x", result.faultPwr1);
-    printf("PWR2: %x", result.faultPwr2);
+    BmsStatus_t status = readPowerBistResult(&result);
+    if (status != BMS_OK) {
+        Serial.printf("Reading power BIST result failed: %d\n", (int)status);
+        return 3;
+    }
+
+    Serial.printf("FAULT_PWR1 = 0x%02X\n", result.faultPwr1);
+    Serial.printf("FAULT_PWR2 = 0x%02X\n", result.faultPwr2);
+    Serial.printf("PWRBIST_FAIL = %u\n", result.pwrBistFail ? 1 : 0);
+
+    if (result.pwrBistFail) {
+        Serial.println("Power BIST reports a failure.");
+    } else if (result.faultPwr1 == 0 && result.faultPwr2 == 0) {
+        Serial.println("INCONCLUSIVE: no fault flags latched in BIST_NO_RST mode.");
+    } else {
+        Serial.println("BIST completed; inspect the latched fault bits against the datasheet.");
+    }
+
+    return 0;
 }
