@@ -102,10 +102,37 @@ bool commLost();
 // Faults
 // ---------------------------------------------------------------------------
 //TODO define all the faults registers
-#define FAULT_OV1 0x053C
-#define FAULT_OV2 0x053D
-#define FAULT_UV1 0x053E
-#define FAULT_UV2 0x053F
+#define REG_FAULT_SUMMARY 0x052D
+
+#define REG_FAULT_COMM1 0x0530
+#define REG_FAULT_COMM2 0x0531
+#define REG_FAULT_COMM3 0x0532
+#define REG_FAULT_OTP 0x0535
+#define REG_FAULT_SYS 0x0536
+#define REG_FAULT_PROT1 0x053A
+#define REG_FAULT_PROT2 0x053B
+
+#define REG_FAULT_OV1 0x053C
+#define REG_FAULT_OV2 0x053D
+#define REG_FAULT_UV1 0x053E
+#define REG_FAULT_UV2 0x053F
+#define REG_FAULT_OT 0x0540
+#define REG_FAULT_UT 0x0541
+
+#define REG_FAULT_COMP_GPIO 0x0543
+#define REG_FAULT_COMP_VCCB1 0x0545
+#define REG_FAULT_COMP_VCCB2 0x0546
+#define REG_FAULT_COMP_VCOW1 0x0548
+#define REG_FAULT_COMP_VCOW2 0x0549
+#define REG_FAULT_COMP_VBOW1 0x054B
+#define REG_FAULT_COMP_VBOW2 0x054C
+#define REG_FAULT_COMP_CBFET1 0x054E
+#define REG_FAULT_COMP_CBFET2 0x054F
+#define REG_FAULT_COMP_MISC 0x0550
+
+#define REG_FAULT_PWR1 0x0552
+#define REG_FAULT_PWR2 0x0553
+#define REG_FAULT_PWR3 0x0554
 
 typedef enum {
     FAULT_PWR,

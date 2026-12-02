@@ -224,23 +224,23 @@ BmsStatus_t readOvUvBistResult(OvUvBistResult *result) {
     if (result == nullptr) return BMS_ERR_FAULT;
     uint8_t fault_prot;
 
-    if (!readOne(FAULT_OV1, &result->ov1)) {
+    if (!readOne(REG_FAULT_OV1, &result->ov1)) {
         return BMS_ERR_TIMEOUT;
     }
 
-    if (!readOne(FAULT_OV2, &result->ov2)) {
+    if (!readOne(REG_FAULT_OV2, &result->ov2)) {
         return BMS_ERR_TIMEOUT;
     }
 
-    if (!readOne(FAULT_UV1, &result->uv1)) {
+    if (!readOne(REG_FAULT_UV1, &result->uv1)) {
         return BMS_ERR_TIMEOUT;
     }
 
-    if (!readOne(FAULT_UV2, &result->uv2)) {
+    if (!readOne(REG_FAULT_UV2, &result->uv2)) {
         return BMS_ERR_TIMEOUT;
     }
 
-    if (!readOne(FAULT_PROT2, &fault_prot)) {
+    if (!readOne(REG_FAULT_PROT2, &fault_prot)) {
         return BMS_ERR_TIMEOUT;
     }
 
