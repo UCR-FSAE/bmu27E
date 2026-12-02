@@ -476,28 +476,28 @@ BmsStatus_t handleFaultSummary(FaultSummary *faultSummary, FaultRegisters *fault
     }
 
     if (faultSummary->overVoltageUnderVoltage) {
-        status = bqRead(STACK_READ_VAL, 0, 0x053C, 1, NUM_STACK_DEVICES, &resp, 20);
+        status = bqRead(STACK_READ_VAL, 0, FAULT_OV1, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
             if (resp.valid[i]) faultRegisters->ov1[i] = resp.data[i][0];
 
-        status = bqRead(STACK_READ_VAL, 0, 0x053D, 1, NUM_STACK_DEVICES, &resp, 20);
+        status = bqRead(STACK_READ_VAL, 0, FAULT_OV2, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
             if (resp.valid[i]) faultRegisters->ov2[i] = resp.data[i][0];
 
-        status = bqRead(STACK_READ_VAL, 0, 0x053E, 1, NUM_STACK_DEVICES, &resp, 20);
+        status = bqRead(STACK_READ_VAL, 0, FAULT_UV1, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
             if (resp.valid[i]) faultRegisters->uv1[i] = resp.data[i][0];
 
-        status = bqRead(STACK_READ_VAL, 0, 0x053F, 1, NUM_STACK_DEVICES, &resp, 20);
+        status = bqRead(STACK_READ_VAL, 0, FAULT_UV2, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 

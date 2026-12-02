@@ -47,7 +47,8 @@ static bool checkStack(const char *name, uint16_t reg, int expected, uint8_t mas
     return ok;
 }
 
-int testPower(void);
+int testPower();
+int testOvUv();
 
 void setup() {
     pinMode(LED_BUILTIN, OUTPUT);
@@ -64,10 +65,22 @@ void setup() {
     addrOk = bq_auto_address();
     Serial.printf("bq_auto_address(): %s\n", addrOk ? "PASS" : "FAIL");
 
-    if (addrOk) {
-        testPower();
+    /*FAULT TESTS */
+    Serial.println("Starting power BIST...");
+    int powerResult = testPower();
+
+    if (powerResult != 0) {
+        Serial.printf("Power BIST did not pass (result %d); skipping OV/UV BIST.\n", powerResult);
+        return;
+    }
+
+    Serial.println("Starting OV/UV BIST...");
+    int ovuvResult = testOvUv();
+
+    if (ovuvResult != 0) {
+        Serial.printf("OV/UV BIST did not pass (result %d).\n", ovuvResult);
     } else {
-        Serial.println("Skipping power BIST because device addressing failed.");
+        Serial.println("Both BISTs passed.");
     }
 }
 
