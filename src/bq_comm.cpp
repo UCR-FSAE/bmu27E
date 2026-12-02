@@ -351,20 +351,21 @@ void readTemps() {
 }
 
 BmsStatus_t readFaultSummary(FaultSummary out[]) {
+    if (out == nullptr) return BMS_ERR_PARAM;
+
     BmsStatus_t status = bqRead(STACK_READ_VAL, // reading from the stack to get all 12 resps at once
                                 0, REG_FAULT_SMRY, 1, NUM_STACK_DEVICES, &resp, 20);
 
-    if (status != BMS_OK) // do smth
+    if (status != BMS_OK) return status;
 
-        // check if each respose is valid
-        for (int i = 1; i <= NUM_STACK_DEVICES; ++i) {
-            if (!resp.valid[i]) {
-                continue;
-                // do smth
-            }
-            out[i - 1] = decodeFaultSummary(resp.data[i][0]);
+    // check if each respose is valid
+    for (int i = 1; i <= NUM_STACK_DEVICES; ++i) {
+        if (!resp.valid[i]) {
+            return BMS_ERR_TIMEOUT;
         }
-    return status;
+        out[i - 1] = decodeFaultSummary(resp.data[i][0]);
+    }
+    return BMS_OK;
 }
 
 BmsStatus_t readBridgeFaultSummary(BridgeFaultSummary *out) {
