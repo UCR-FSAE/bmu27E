@@ -27,6 +27,17 @@
 #define PWRBIST_FAIL_BIT 0x40
 #define OVUVBIST_FAIL_BIT 0x0F
 
+#define FAULT_OV1_REG 0x053C
+#define FAULT_OV2_REG 0x053D
+#define FAULT_UV1_REG 0x053E
+#define FAULT_UV2_REG 0x053F
+#define FAULT_PROT2_REG 0x053B
+
+#define BIST_ABORT_BIT 0x40
+#define VPATH_FAIL_BIT 0x10
+#define OVCOMP_FAIL_BIT 0x02
+#define UVCOMP_FAIL_BIT 0x01
+
 struct PowerBistResult {
     uint8_t faultPwr1;
     uint8_t faultPwr2;
@@ -38,8 +49,7 @@ struct OvUvBistResult {
     uint8_t ov2;
     uint8_t uv1;
     uint8_t uv2;
-    bool OvCompFail;
-    bool UvCompFail;
+    uint8_t faultProt2;
 };
 
 #define BQ_DEVICE_ADDR 1
@@ -58,7 +68,7 @@ static bool readOne(uint16_t reg, uint8_t *value) {
     return true;
 }
 
-//CHECK IF *resetCommand or without *
+//  CHECK IF *resetCommand or without *
 static bool resetFaults(uint8_t resetCommand) { //valid for FaultRST1
     bool ok = bqWrite(SINGLE_WRITE_VAL, 1, FAULT_RST1, &resetCommand, 1);
 
@@ -75,14 +85,16 @@ static bool startPowerBist() {
 
     // Set BIST_NO_RST first, without starting the test yet.
     uint8_t noReset = BIST_NO_RST_BIT;
-    if (!bqWrite(SINGLE_WRITE_VAL, 1, DIAG_PWR_CTRL, &noReset, 1)) {
+    uint8_t normalMode = 0x00;
+    if (!bqWrite(SINGLE_WRITE_VAL, 1, DIAG_PWR_CTRL, &normalMode, 1)) {
         Serial.println("Setting BIST_NO_RST failed -- POWER");
         return false;
     }
 
     // Start the BIST in a separate write.
     uint8_t start = BIST_NO_RST_BIT | PWR_BIST_GO_BIT;
-    if (!bqWrite(SINGLE_WRITE_VAL, 1, DIAG_PWR_CTRL, &start, 1)) {
+    uint8_t startNormal = PWR_BIST_GO_BIT;
+    if (!bqWrite(SINGLE_WRITE_VAL, 1, DIAG_PWR_CTRL, &startNormal, 1)) {
         Serial.println("Starting power BIST failed");
         return false;
     }
@@ -170,21 +182,44 @@ int testPower() {
     return 0;
 }
 
-static bool startOvUvBist() {
-    // Clear any old results before starting.
-    if (!resetFaults(0x98)) return false;
-
-    // Set PROT_BIST_NO_RST first, without starting the test yet.
-    uint8_t noReset = PROT_BIST_NO_RST;
-    if (!bqWrite(SINGLE_WRITE_VAL, 1, DIAG_PROT_CTRL, &noReset, 1)) {
-        Serial.println("Setting PROT_BIST_NO_RST failed -- OVUV");
+static bool startOvUvBist(bool cellVoltagesVerified) {
+    if (!cellVoltagesVerified) {
+        Serial.println("Not starting OV/UV BIST: verify cell voltages against OV/UV thresholds first.");
         return false;
     }
 
-    // Start the BIST in a separate write.
-    uint8_t start = OVUV_GO | OVUV_MODE;
-    if (!bqWrite(SINGLE_WRITE_VAL, 1, OVUV_CTRL, &start, 1)) {
-        Serial.println("Starting OVUV BIST failed");
+    // Capture pre-test flags so resetting them doesn't erase the evidence.
+    uint8_t ov1, ov2, uv1, uv2, prot2;
+
+    if (!readOne(FAULT_OV1_REG, &ov1) || !readOne(FAULT_OV2_REG, &ov2) || !readOne(FAULT_UV1_REG, &uv1) ||
+        !readOne(FAULT_UV2_REG, &uv2) || !readOne(FAULT_PROT2_REG, &prot2)) {
+        Serial.println("Could not read pre-test OV/UV fault registers.");
+        return false;
+    }
+
+    Serial.printf("Pre-test: OV1=%02X OV2=%02X UV1=%02X UV2=%02X PROT2=%02X\n", ov1, ov2, uv1, uv2, prot2);
+
+    // Clear old OV, UV, and protector status only after recording it and
+    // verifying the real cell voltages are not in fault.
+    if (!resetFaults(0x98)) return false;
+
+    uint8_t prot2AfterReset;
+    if (!readOne(FAULT_PROT2_REG, &prot2AfterReset) || prot2AfterReset != 0) {
+        Serial.printf("FAULT_PROT2 did not clear; now 0x%02X. Not starting BIST.\n", prot2AfterReset);
+        return false;
+    }
+
+    // Normal BIST mode: PROT_BIST_NO_RST = 0.
+    uint8_t normalMode = 0x00;
+    if (!bqWrite(SINGLE_WRITE_VAL, BQ_DEVICE_ADDR, DIAG_PROT_CTRL, &normalMode, 1)) {
+        Serial.println("Could not select normal OV/UV BIST mode.");
+        return false;
+    }
+
+    // OVUV_MODE=0b10 and OVUV_GO=1.
+    uint8_t start = OVUV_MODE | OVUV_GO; // 0x06
+    if (!bqWrite(SINGLE_WRITE_VAL, BQ_DEVICE_ADDR, OVUV_CTRL, &start, 1)) {
+        Serial.println("Could not start OV/UV BIST.");
         return false;
     }
 
@@ -220,53 +255,30 @@ static bool waitForOvUvBist(uint32_t timeoutMs) {
     return false;
 }
 
-BmsStatus_t readOvUvBistResult(OvUvBistResult *result) {
-    if (result == nullptr) return BMS_ERR_FAULT;
-    uint8_t fault_prot;
+static BmsStatus_t readOvUvBistResult(OvUvBistResult *result) {
+    if (result == nullptr) return BMS_ERR_PARAM;
 
-    if (!readOne(REG_FAULT_OV1, &result->ov1)) {
+    if (!readOne(FAULT_OV1_REG, &result->ov1) || !readOne(FAULT_OV2_REG, &result->ov2) ||
+        !readOne(FAULT_UV1_REG, &result->uv1) || !readOne(FAULT_UV2_REG, &result->uv2) ||
+        !readOne(FAULT_PROT2_REG, &result->faultProt2)) {
         return BMS_ERR_TIMEOUT;
     }
-
-    if (!readOne(REG_FAULT_OV2, &result->ov2)) {
-        return BMS_ERR_TIMEOUT;
-    }
-
-    if (!readOne(REG_FAULT_UV1, &result->uv1)) {
-        return BMS_ERR_TIMEOUT;
-    }
-
-    if (!readOne(REG_FAULT_UV2, &result->uv2)) {
-        return BMS_ERR_TIMEOUT;
-    }
-
-    if (!readOne(REG_FAULT_PROT2, &fault_prot)) {
-        return BMS_ERR_TIMEOUT;
-    }
-
-    result->UvCompFail = (fault_prot & 0x01) != 0;
-    result->OvCompFail = (fault_prot & 0x02) != 0;
 
     return BMS_OK;
 }
 
-int testOvUv() {
-    OvUvBistResult result = {};
+int testOvUv(bool cellVoltagesVerified) {
+    if (!startOvUvBist(cellVoltagesVerified)) return 1;
 
-    if (!startOvUvBist()) {
-        Serial.println("Could not start OVUV BIST");
-        return 1;
-    }
-
-    // Timeout is deliberately longer than the datasheet's 24 ms
-    // maximum cycle time, while completion is determined by DIAG_STAT.
     if (!waitForOvUvBist(100)) {
+        Serial.println("OV/UV BIST did not complete.");
         return 2;
     }
 
+    OvUvBistResult result{};
     BmsStatus_t status = readOvUvBistResult(&result);
     if (status != BMS_OK) {
-        Serial.printf("Reading OVUV BIST result failed: %d\n", (int)status);
+        Serial.printf("Reading OV/UV BIST result failed: %d\n", (int)status);
         return 3;
     }
 
@@ -274,16 +286,20 @@ int testOvUv() {
     Serial.printf("FAULT_OV2 = 0x%02X\n", result.ov2);
     Serial.printf("FAULT_UV1 = 0x%02X\n", result.uv1);
     Serial.printf("FAULT_UV2 = 0x%02X\n", result.uv2);
-    Serial.printf("OVBIST_FAIL = %u\n", result.OvCompFail ? 1 : 0);
-    Serial.printf("UVBIST_FAIL = %u\n", result.UvCompFail ? 1 : 0);
+    Serial.printf("FAULT_PROT2 = 0x%02X\n", result.faultProt2);
 
-    if (result.OvCompFail || result.UvCompFail) {
-        if (result.OvCompFail) Serial.println("OV BIST reports a failure.");
+    const uint8_t failMask = BIST_ABORT_BIT | VPATH_FAIL_BIT | OVCOMP_FAIL_BIT | UVCOMP_FAIL_BIT;
 
-        if (result.UvCompFail) Serial.println("UV BIST reports a failure.");
-    } else {
-        Serial.println("BIST completed; inspect the latched fault bits against the datasheet.");
+    if (result.faultProt2 & BIST_ABORT_BIT) {
+        Serial.println("OV/UV BIST ABORTED.");
+        return 4;
     }
 
+    if (result.faultProt2 & failMask) {
+        Serial.println("OV/UV BIST FAILED; inspect FAULT_PROT2 bits.");
+        return 5;
+    }
+
+    Serial.println("OV/UV BIST PASSED.");
     return 0;
 }

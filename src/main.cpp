@@ -48,7 +48,7 @@ static bool checkStack(const char *name, uint16_t reg, int expected, uint8_t mas
 }
 
 int testPower();
-int testOvUv();
+int testOvUv(bool cellVoltagesVerified);
 
 void setup() {
     pinMode(LED_BUILTIN, OUTPUT);
@@ -66,28 +66,38 @@ void setup() {
     Serial.printf("bq_auto_address(): %s\n", addrOk ? "PASS" : "FAIL");
 
     /*BIST TESTS */
-    Serial.println("Starting power BIST...");
-    int powerResult = testPower();
-
-    if (powerResult != 0) {
-        Serial.printf("Power BIST did not pass (result %d); skipping OV/UV BIST.\n", powerResult);
-        return;
-    }
-
-    Serial.println("Starting OV/UV BIST...");
-    int ovuvResult = testOvUv();
-
-    if (ovuvResult != 0) {
-        Serial.printf("OV/UV BIST did not pass (result %d).\n", ovuvResult);
+    if (!addrOk) {
+        Serial.println("Skipping BISTs: device addressing failed.");
     } else {
-        Serial.println("Both BISTs passed.");
+        Serial.println("Starting power BIST...");
+        int powerResult = testPower();
+
+        if (powerResult != 0) {
+            Serial.printf("Power BIST failed (result %d); skipping OV/UV BIST.\n", powerResult);
+        } else {
+            Serial.println("Power BIST passed.");
+
+            // Set true only after you've actually verified cell voltages
+            // against the configured OV/UV thresholds.
+            int ovuvResult = testOvUv(true);
+
+            if (ovuvResult != 0) {
+                Serial.printf("OV/UV BIST did not pass (result %d).\n", ovuvResult);
+            } else {
+                Serial.println("Both BISTs passed.");
+            }
+        }
     }
 
     /* ------------------------------------------------------------------------ */
 
+    Serial.printf("\n\tReading fault summary..\n");
+
     /*FAULT READING TEST*/
     FaultSummary faultSummary[NUM_STACK_DEVICES]{};
+    BridgeFaultSummary bridgeFaultSummary;
     FaultRegisters faultRegs{};
+    BridgeFaultRegisters bridgeFaultRegs{};
 
     BmsStatus_t status = readFaultSummary(faultSummary);
 
@@ -123,6 +133,26 @@ void setup() {
                 Serial.printf("  Device %d: PROT1=%02X PROT2=%02X\n", dev + 1, faultRegs.prot1[dev + 1],
                               faultRegs.prot2[dev + 1]);
             }
+        }
+    }
+
+    status = readBridgeFaultSummary(&bridgeFaultSummary);
+    if (status != BMS_OK) {
+        Serial.printf("Reading bridge fault summary failed: %d\n", (int)status);
+    } else {
+        Serial.printf("Bridge summary: comm=%d reg=%d "
+                      "power=%d system=%d\n",
+                      bridgeFaultSummary.communication, bridgeFaultSummary.registers, bridgeFaultSummary.power,
+                      bridgeFaultSummary.system);
+
+        status = handleBridgeFaultSummary(&bridgeFaultSummary, &bridgeFaultRegs);
+
+        if (status != BMS_OK) {
+            Serial.printf("Reading details for bridge failed: %d\n", (int)status);
+        }
+
+        else if (bridgeFaultSummary.communication) {
+            Serial.printf("Bridge: COMM1=%02X COMM2=%02X\n", bridgeFaultRegs.comm1, bridgeFaultRegs.comm2);
         }
     }
 }

@@ -673,3 +673,22 @@ bool checkAnyFault(FaultSummary faults[], BridgeFaultSummary *bridgeFaults) {
     }
     return false;
 }
+
+void printBridgeComm1() {
+    BridgeFaultSummary summary{};
+    BridgeFaultRegisters regs{};
+
+    BmsStatus_t status = readBridgeFaultSummary(&summary);
+    if (status != BMS_OK) {
+        Serial.printf("Bridge summary read failed: %d\n", (int)status);
+        return;
+    }
+
+    status = handleBridgeFaultSummary(&summary, &regs);
+    if (status != BMS_OK) {
+        Serial.printf("Bridge fault detail read failed: %d\n", (int)status);
+        return;
+    }
+
+    Serial.printf("Bridge COMM1 = 0x%02X\n", regs.comm1);
+}
