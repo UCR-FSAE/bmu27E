@@ -220,4 +220,5 @@ handleFaultSummary(FaultSummary *faultSummary,
                    FaultRegisters *faultRegisters); //in case a fault is true reads through the corresponding registers
 BmsStatus_t handleBridgeFaultSummary(BridgeFaultSummary *bridgeFaultSummary,
                                      BridgeFaultRegisters *bridgeFaultRegisters);
-void printBridgeComm1();
+bool hasAnyFault(const FaultSummary &f);
+bool hasAnyFaultBridge(const BridgeFaultSummary &f);

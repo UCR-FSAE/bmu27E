@@ -358,9 +358,8 @@ BmsStatus_t readFaultSummary(FaultSummary out[]) {
 
     if (status != BMS_OK) return status;
 
-    // check if each respose is valid
     for (int i = 1; i <= NUM_STACK_DEVICES; ++i) {
-        if (!resp.valid[i]) {
+        if (!resp.valid[i]) { // check if each respose is valid
             return BMS_ERR_TIMEOUT;
         }
         out[i - 1] = decodeFaultSummary(resp.data[i][0]);
@@ -663,32 +662,54 @@ BmsStatus_t handleBridgeFaultSummary(BridgeFaultSummary *bridgeFaultSummary,
     return status;
 }
 
+//checks if there is any fault between the 12 devices and the bridge
 bool checkAnyFault(FaultSummary faults[], BridgeFaultSummary *bridgeFaults) {
     for (int i = 0; i < NUM_STACK_DEVICES; i++) {
-        if (faults[i].communication || faults[i].comparatorADC || faults[i].otp || faults[i].overTempUnderTemp ||
-            faults[i].overVoltageUnderVoltage || faults[i].power || faults[i].protection || faults[i].system ||
-            bridgeFaults->communication || //TODO should I make another function only for bridge?
-            bridgeFaults->power || bridgeFaults->registers || bridgeFaults->system)
-            return true;
+        if (hasAnyFault(faults[i])) return true;
     }
-    return false;
+    return bridgeFaults != nullptr && hasAnyFaultBridge(*bridgeFaults);
 }
 
-void printBridgeComm1() {
-    BridgeFaultSummary summary{};
-    BridgeFaultRegisters regs{};
+bool hasAnyFault(const FaultSummary &f) {
+    return f.communication || f.comparatorADC || f.otp || f.overTempUnderTemp || f.overVoltageUnderVoltage || f.power ||
+           f.protection || f.system;
+}
 
-    BmsStatus_t status = readBridgeFaultSummary(&summary);
-    if (status != BMS_OK) {
-        Serial.printf("Bridge summary read failed: %d\n", (int)status);
-        return;
+bool hasAnyFaultBridge(const BridgeFaultSummary &f) {
+    return f.communication || f.power || f.registers || f.system;
+}
+
+//returns how many faulty devices were found.
+size_t findFaultyDevices(const FaultSummary summaries[], int faultyIndices[], size_t deviceCount) {
+    size_t count = 0;
+
+    for (size_t i = 0; i < deviceCount; ++i) {
+        if (hasAnyFault(summaries[i])) {
+            faultyIndices[count++] = static_cast<int>(i); // 0-based index
+        }
     }
 
-    status = handleBridgeFaultSummary(&summary, &regs);
-    if (status != BMS_OK) {
-        Serial.printf("Bridge fault detail read failed: %d\n", (int)status);
-        return;
-    }
+    return count;
+}
 
-    Serial.printf("Bridge COMM1 = 0x%02X\n", regs.comm1);
+//TODO
+//check bridge and then devices
+//see which have faults and print specific messages
+
+void printFaults(const FaultSummary summaries[], const BridgeFaultSummary *bridgeSummary) {
+
+    //check bridge and them devices
+
+    //checking if faults in caller
+    // size_t faultyDevices = findFaultyDevices(summaries, bridgeSummary);
+
+    BridgeFaultRegisters bridgeRegs{};
+    return;
+    // status = handleBridgeFaultSummary(&summary, &regs);
+    // if (status != BMS_OK) {
+    //     Serial.printf("Bridge fault detail read failed: %d\n", (int)status);
+    //     return;
+    // }
+
+    // Serial.printf("Bridge COMM1 = 0x%02X\n", regs.comm1);
 }
