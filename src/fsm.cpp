@@ -43,7 +43,7 @@ void run_fsm(CurrentState &curSt, const Inputs &in, Outputs &out) {
             //check if any of the summaries reports a fault
             if (checkAnyFault(summary, &bridgeSummary)) {
 
-                handleFaultSummary(summary, registers);
+                handleFaultSummary(summary, &registers);
 
                 next_state(curSt, FAULT);
                 break;

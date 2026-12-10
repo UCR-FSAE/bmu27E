@@ -164,8 +164,6 @@ typedef struct {
     bool power;
 } BridgeFaultSummary;
 
-//check which faults the bridge has
-//index 0 is not used since it belongs to the bridge
 typedef struct {
     uint8_t summary[13]; //fault summary
     uint8_t comm1[13];
@@ -204,9 +202,186 @@ typedef struct {
     uint8_t comm2;
 } BridgeFaultRegisters;
 
-extern FaultSummary summary[12];
+struct FaultBit {
+    uint8_t mask;
+    const char *name;
+};
+
+constexpr FaultBit faultOtpBits[] = {
+    {0x01, "GBLOVERR"}, {0x02, "FACTLDERR"}, {0x04, "CUSTLDERR"}, {0x08, "FACT_CRC"},
+    {0x10, "CUST_CRC"}, {0x20, "SEC_DET"},   {0x40, "DED_DET"},
+};
+
+constexpr FaultBit faultSysBits[] = {
+    {0x01, "TWARN"}, {0x02, "TSHUT"}, {0x04, "CTS"}, {0x08, "CTL"}, {0x10, "DRST"}, {0x20, "GPIO"}, {0x80, "LFO"},
+};
+
+constexpr FaultBit faultComm1Bits[] = {
+    {0x01, "STOP_DET"}, {0x02, "COMMCLR_DET"}, {0x04, "UART_RC"}, {0x08, "UART_RR"}, {0x10, "UART_TR"},
+};
+
+constexpr FaultBit faultComm2Bits[] = {
+    {0x01, "COMH_BIT"}, {0x02, "COMH_RC"}, {0x04, "COMH_RR"}, {0x08, "COMH_TR"},
+    {0x10, "COML_BIT"}, {0x20, "COML_RC"}, {0x40, "COML_RR"}, {0x80, "COML_TR"},
+};
+
+constexpr FaultBit faultComm3Bits[] = {
+    {0x01, "HB_FAST"},
+    {0x02, "HB_FAIL"},
+    {0x04, "FTONE_DET"},
+    {0x08, "FCOMM_DET"},
+};
+
+constexpr FaultBit faultProt1Bits[] = {
+    {0x01, "VPARITY_FAIL"}, // bit 0: OV/UV configuration parity fault
+    {0x02, "TPARITY_FAIL"}, // bit 1: OT/UT configuration parity fault
+};
+
+constexpr FaultBit faultProt2Bits[] = {
+    {0x01, "UVCOMP_FAIL"}, // bit 0
+    {0x02, "OVCOMP_FAIL"}, // bit 1
+    {0x04, "OTCOMP_FAIL"}, // bit 2
+    {0x08, "UTCOMP_FAIL"}, // bit 3
+    {0x10, "VPATH_FAIL"},  // bit 4
+    {0x20, "TPATH_FAIL"},  // bit 5
+    {0x40, "BIST_ABORT"},  // bit 6
+};
+
+constexpr FaultBit faultPwr1Bits[] = {
+    {0x01, "AVDD_OV"}, {0x02, "AVDD_OSC"},   {0x04, "DVDD_OV"},   {0x08, "CVDD_OV"},
+    {0x10, "CVDD_UV"}, {0x20, "REFHM_OPEN"}, {0x40, "DVSS_OPEN"}, {0x80, "CVSS_OPEN"},
+};
+
+constexpr FaultBit faultPwr2Bits[] = {
+    {0x01, "TSREF_OV"}, {0x02, "TSREF_UV"}, {0x04, "TSREF_OSC"},
+    {0x08, "NEG5V_UV"}, {0x10, "REFH_OSC"}, {0x40, "PWRBIST_FAIL"},
+};
+
+constexpr FaultBit faultPwr3Bits[] = {
+    {0x01, "AVDDUV_DRST"},
+};
+
+constexpr FaultBit faultOv1Bits[] = {
+    {0x01, "OV9_DET"},  {0x02, "OV10_DET"}, {0x04, "OV11_DET"}, {0x08, "OV12_DET"},
+    {0x10, "OV13_DET"}, {0x20, "OV14_DET"}, {0x40, "OV15_DET"}, {0x80, "OV16_DET"},
+};
+
+constexpr FaultBit faultOv2Bits[] = {
+    {0x01, "OV1_DET"}, {0x02, "OV2_DET"}, {0x04, "OV3_DET"}, {0x08, "OV4_DET"},
+    {0x10, "OV5_DET"}, {0x20, "OV6_DET"}, {0x40, "OV7_DET"}, {0x80, "OV8_DET"},
+};
+
+constexpr FaultBit faultUv1Bits[] = {
+    {0x01, "UV9_DET"},  {0x02, "UV10_DET"}, {0x04, "UV11_DET"}, {0x08, "UV12_DET"},
+    {0x10, "UV13_DET"}, {0x20, "UV14_DET"}, {0x40, "UV15_DET"}, {0x80, "UV16_DET"},
+};
+
+constexpr FaultBit faultUv2Bits[] = {
+    {0x01, "UV1_DET"}, {0x02, "UV2_DET"}, {0x04, "UV3_DET"}, {0x08, "UV4_DET"},
+    {0x10, "UV5_DET"}, {0x20, "UV6_DET"}, {0x40, "UV7_DET"}, {0x80, "UV8_DET"},
+};
+
+constexpr FaultBit faultOtBits[] = {
+    {0x01, "OT1_DET"}, {0x02, "OT2_DET"}, {0x04, "OT3_DET"}, {0x08, "OT4_DET"},
+    {0x10, "OT5_DET"}, {0x20, "OT6_DET"}, {0x40, "OT7_DET"}, {0x80, "OT8_DET"},
+};
+
+constexpr FaultBit faultUtBits[] = {
+    {0x01, "UT1_DET"}, {0x02, "UT2_DET"}, {0x04, "UT3_DET"}, {0x08, "UT4_DET"},
+    {0x10, "UT5_DET"}, {0x20, "UT6_DET"}, {0x40, "UT7_DET"}, {0x80, "UT8_DET"},
+};
+
+constexpr FaultBit faultCompGpioBits[] = {
+    {0x01, "GPIO1_FAIL"}, {0x02, "GPIO2_FAIL"}, {0x04, "GPIO3_FAIL"}, {0x08, "GPIO4_FAIL"},
+    {0x10, "GPIO5_FAIL"}, {0x20, "GPIO6_FAIL"}, {0x40, "GPIO7_FAIL"}, {0x80, "GPIO8_FAIL"},
+};
+
+constexpr FaultBit faultCompVccb1Bits[] = {
+    {0x01, "CELL9_FAIL"},  {0x02, "CELL10_FAIL"}, {0x04, "CELL11_FAIL"}, {0x08, "CELL12_FAIL"},
+    {0x10, "CELL13_FAIL"}, {0x20, "CELL14_FAIL"}, {0x40, "CELL15_FAIL"}, {0x80, "CELL16_FAIL"},
+};
+
+constexpr FaultBit faultCompVccb2Bits[] = {
+    {0x01, "CELL1_FAIL"}, {0x02, "CELL2_FAIL"}, {0x04, "CELL3_FAIL"}, {0x08, "CELL4_FAIL"},
+    {0x10, "CELL5_FAIL"}, {0x20, "CELL6_FAIL"}, {0x40, "CELL7_FAIL"}, {0x80, "CELL8_FAIL"},
+};
+
+constexpr FaultBit faultCompVcow1Bits[] = {
+    {0x01, "VCOW9_FAIL"},  {0x02, "VCOW10_FAIL"}, {0x04, "VCOW11_FAIL"}, {0x08, "VCOW12_FAIL"},
+    {0x10, "VCOW13_FAIL"}, {0x20, "VCOW14_FAIL"}, {0x40, "VCOW15_FAIL"}, {0x80, "VCOW16_FAIL"},
+};
+
+constexpr FaultBit faultCompVcow2Bits[] = {
+    {0x01, "VCOW1_FAIL"}, {0x02, "VCOW2_FAIL"}, {0x04, "VCOW3_FAIL"}, {0x08, "VCOW4_FAIL"},
+    {0x10, "VCOW5_FAIL"}, {0x20, "VCOW6_FAIL"}, {0x40, "VCOW7_FAIL"}, {0x80, "VCOW8_FAIL"},
+};
+
+constexpr FaultBit faultCompCbow1Bits[] = {
+    {0x01, "CBOW9_FAIL"},  {0x02, "CBOW10_FAIL"}, {0x04, "CBOW11_FAIL"}, {0x08, "CBOW12_FAIL"},
+    {0x10, "CBOW13_FAIL"}, {0x20, "CBOW14_FAIL"}, {0x40, "CBOW15_FAIL"}, {0x80, "CBOW16_FAIL"},
+};
+
+constexpr FaultBit faultCompCbow2Bits[] = {
+    {0x01, "CBOW1_FAIL"}, {0x02, "CBOW2_FAIL"}, {0x04, "CBOW3_FAIL"}, {0x08, "CBOW4_FAIL"},
+    {0x10, "CBOW5_FAIL"}, {0x20, "CBOW6_FAIL"}, {0x40, "CBOW7_FAIL"}, {0x80, "CBOW8_FAIL"},
+};
+
+constexpr FaultBit faultCompCbfet1Bits[] = {
+    {0x01, "CBFET9_FAIL"},  {0x02, "CBFET10_FAIL"}, {0x04, "CBFET11_FAIL"}, {0x08, "CBFET12_FAIL"},
+    {0x10, "CBFET13_FAIL"}, {0x20, "CBFET14_FAIL"}, {0x40, "CBFET15_FAIL"}, {0x80, "CBFET16_FAIL"},
+};
+
+constexpr FaultBit faultCompCbfet2Bits[] = {
+    {0x01, "CBFET1_FAIL"}, {0x02, "CBFET2_FAIL"}, {0x04, "CBFET3_FAIL"}, {0x08, "CBFET4_FAIL"},
+    {0x10, "CBFET5_FAIL"}, {0x20, "CBFET6_FAIL"}, {0x40, "CBFET7_FAIL"}, {0x80, "CBFET8_FAIL"},
+};
+
+constexpr FaultBit faultCompMiscBits[] = {
+    {0x02, "COMP_ADC_ABORT"},
+    {0x01, "LPF_FAIL"},
+};
+
+constexpr FaultBit bridgeFaultRegBits[] = {
+    {0x01, "FACT_CRC"},
+    {0x02, "FACTLDERR"},
+    {0x04, "CONF_MON_ERR"},
+};
+
+constexpr FaultBit bridgeFaultSysBits[] = {
+    {0x01, "INH"},  {0x02, "TSHUT"},        {0x04, "CTS"}, {0x08, "CTL"},
+    {0x10, "DRST"}, {0x20, "SHUTDOWN_REC"}, {0x40, "LFO"}, {0x80, "VALIDATE_DET"},
+};
+
+constexpr FaultBit bridgeFaultPwrBits[] = {
+    {0x01, "AVAO_SW_FAIL"}, // bit 0
+    {0x02, "AVDDREF_OV"},   // bit 1
+    {0x04, "DVDD_OV"},      // bit 2
+    {0x08, "CVDD_OV"},      // bit 3
+    {0x10, "CVDD_UV_DRST"}, // bit 4
+};
+
+constexpr FaultBit bridgeFaultComm1Bits[] = {
+    {0x01, "STOP_DET"},    // bit 0
+    {0x02, "COMMCLR_DET"}, // bit 1
+    {0x04, "UART_FRAME"},  // bit 2
+    {0x08, "HB_FAST"},     // bit 3
+    {0x10, "HB_FAIL"},     // bit 4
+    {0x20, "FTONE_DET"},   // bit 5
+    {0x40, "FCOMM_DET"},   // bit 6
+};
+
+constexpr FaultBit bridgeFaultComm2Bits[] = {
+    {0x01, "COMH_PHY"},   // bit 0
+    {0x02, "COMH_FRAME"}, // bit 1
+    {0x04, "COML_PHY"},   // bit 2
+    {0x08, "COML_FRAME"}, // bit 3
+    {0x10, "SPI_PHY"},    // bit 4
+    {0x20, "SPI_FRAME"},  // bit 5
+};
+
+extern FaultSummary summary[NUM_STACK_DEVICES];
 extern BridgeFaultSummary bridgeSummary;
-extern FaultRegisters registers[12];
+extern FaultRegisters registers;
 extern BridgeFaultRegisters bridgeRegisters;
 
 FaultSummary decodeFaultSummary(uint8_t summary); //decodes the 8 bits summary into a boolean struct
@@ -222,3 +397,6 @@ BmsStatus_t handleBridgeFaultSummary(BridgeFaultSummary *bridgeFaultSummary,
                                      BridgeFaultRegisters *bridgeFaultRegisters);
 bool hasAnyFault(const FaultSummary &f);
 bool hasAnyFaultBridge(const BridgeFaultSummary &f);
+void printDetailedFaults(const char *registerName, uint8_t value, const FaultBit *faults, size_t faultCount);
+BmsStatus_t printFaults(const FaultSummary summaries[], const BridgeFaultSummary *bridgeSummary,
+                        const BridgeFaultRegisters *bridgeFaultRegisters, const FaultRegisters *faultRegisters);

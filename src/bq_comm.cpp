@@ -16,9 +16,9 @@ BqResponse resp;
 uint32_t last_resp[READ_COUNT];
 bool stack_addressed = false;
 
-FaultSummary summary[12];
+FaultSummary summary[NUM_STACK_DEVICES];
 BridgeFaultSummary bridgeSummary;
-FaultRegisters registers[12];
+FaultRegisters registers{};
 BridgeFaultRegisters bridgeRegisters;
 
 // ---------------------------------------------------------------------------
@@ -406,29 +406,30 @@ BridgeFaultSummary decodeBridgeFaultSummary(uint8_t summary) {
 BmsStatus_t handleFaultSummary(FaultSummary *faultSummary, FaultRegisters *faultRegisters) {
     BmsStatus_t status = BMS_OK;
 
-    if (faultSummary == nullptr || faultRegisters == nullptr) {} //Handle null pointer
-
+    if (faultSummary == nullptr || faultRegisters == nullptr) {
+        return BMS_ERR_PARAM;
+    }
     if (faultSummary->communication) {
         status = bqRead(STACK_READ_VAL, 0, REG_FAULT_COMM1, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->comm1[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->comm1[i - 1] = resp.data[i][0];
 
         status = bqRead(STACK_READ_VAL, 0, REG_FAULT_COMM2, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->comm2[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->comm2[i - 1] = resp.data[i][0];
 
         status = bqRead(STACK_READ_VAL, 0, REG_FAULT_COMM3, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->comm3[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->comm3[i - 1] = resp.data[i][0];
     }
 
     if (faultSummary->otp) {
@@ -437,7 +438,7 @@ BmsStatus_t handleFaultSummary(FaultSummary *faultSummary, FaultRegisters *fault
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->otp[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->otp[i - 1] = resp.data[i][0];
     }
 
     if (faultSummary->system) {
@@ -446,7 +447,7 @@ BmsStatus_t handleFaultSummary(FaultSummary *faultSummary, FaultRegisters *fault
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->sys[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->sys[i - 1] = resp.data[i][0];
     }
 
     if (faultSummary->protection) {
@@ -455,14 +456,14 @@ BmsStatus_t handleFaultSummary(FaultSummary *faultSummary, FaultRegisters *fault
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->prot1[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->prot1[i - 1] = resp.data[i][0];
 
         status = bqRead(STACK_READ_VAL, 0, 0x053B, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->prot2[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->prot2[i - 1] = resp.data[i][0];
     }
 
     if (faultSummary->overVoltageUnderVoltage) {
@@ -471,28 +472,28 @@ BmsStatus_t handleFaultSummary(FaultSummary *faultSummary, FaultRegisters *fault
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->ov1[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->ov1[i - 1] = resp.data[i][0];
 
         status = bqRead(STACK_READ_VAL, 0, REG_FAULT_OV2, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->ov2[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->ov2[i - 1] = resp.data[i][0];
 
         status = bqRead(STACK_READ_VAL, 0, REG_FAULT_UV1, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->uv1[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->uv1[i - 1] = resp.data[i][0];
 
         status = bqRead(STACK_READ_VAL, 0, REG_FAULT_UV2, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->uv2[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->uv2[i - 1] = resp.data[i][0];
     }
 
     if (faultSummary->overTempUnderTemp) {
@@ -501,14 +502,14 @@ BmsStatus_t handleFaultSummary(FaultSummary *faultSummary, FaultRegisters *fault
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->ot[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->ot[i - 1] = resp.data[i][0];
 
         status = bqRead(STACK_READ_VAL, 0, REG_FAULT_UT, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->ut[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->ut[i - 1] = resp.data[i][0];
     }
 
     if (faultSummary->comparatorADC) {
@@ -517,70 +518,70 @@ BmsStatus_t handleFaultSummary(FaultSummary *faultSummary, FaultRegisters *fault
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->comp_gpio[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->comp_gpio[i - 1] = resp.data[i][0];
 
         status = bqRead(STACK_READ_VAL, 0, REG_FAULT_COMP_VCCB1, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->comp_vccb1[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->comp_vccb1[i - 1] = resp.data[i][0];
 
         status = bqRead(STACK_READ_VAL, 0, REG_FAULT_COMP_VCCB2, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->comp_vccb2[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->comp_vccb2[i - 1] = resp.data[i][0];
 
         status = bqRead(STACK_READ_VAL, 0, REG_FAULT_COMP_VCOW1, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->comp_vcow1[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->comp_vcow1[i - 1] = resp.data[i][0];
 
         status = bqRead(STACK_READ_VAL, 0, REG_FAULT_COMP_VCOW2, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->comp_vcow2[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->comp_vcow2[i - 1] = resp.data[i][0];
 
         status = bqRead(STACK_READ_VAL, 0, REG_FAULT_COMP_VBOW1, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->comp_cbow1[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->comp_cbow1[i - 1] = resp.data[i][0];
 
         status = bqRead(STACK_READ_VAL, 0, REG_FAULT_COMP_VBOW2, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->comp_cbow2[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->comp_cbow2[i - 1] = resp.data[i][0];
 
         status = bqRead(STACK_READ_VAL, 0, REG_FAULT_COMP_CBFET1, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->comp_cbfet1[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->comp_cbfet1[i - 1] = resp.data[i][0];
 
         status = bqRead(STACK_READ_VAL, 0, REG_FAULT_COMP_CBFET2, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->comp_cbfet2[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->comp_cbfet2[i - 1] = resp.data[i][0];
 
         status = bqRead(STACK_READ_VAL, 0, REG_FAULT_COMP_MISC, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->comp_misc[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->comp_misc[i - 1] = resp.data[i][0];
     }
 
     if (faultSummary->power) {
@@ -589,21 +590,21 @@ BmsStatus_t handleFaultSummary(FaultSummary *faultSummary, FaultRegisters *fault
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->pwr1[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->pwr1[i - 1] = resp.data[i][0];
 
         status = bqRead(STACK_READ_VAL, 0, REG_FAULT_PWR2, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->pwr2[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->pwr2[i - 1] = resp.data[i][0];
 
         status = bqRead(STACK_READ_VAL, 0, REG_FAULT_PWR3, 1, NUM_STACK_DEVICES, &resp, 20);
         if (status != BMS_OK) return status;
         markOk(READ_FAULT);
 
         for (int i = 1; i <= NUM_STACK_DEVICES; i++)
-            if (resp.valid[i]) faultRegisters->pwr3[i] = resp.data[i][0];
+            if (resp.valid[i]) faultRegisters->pwr3[i - 1] = resp.data[i][0];
     }
 
     return BMS_OK;
@@ -692,24 +693,148 @@ size_t findFaultyDevices(const FaultSummary summaries[], int faultyIndices[], si
     return count;
 }
 
+void printDetailedFaults(const char *registerName, uint8_t value, const FaultBit *faults, size_t faultCount) {
+    Serial.print(registerName);
+    Serial.print(": ");
+
+    bool first = true;
+
+    for (size_t i = 0; i < faultCount; ++i) {
+        if (value & faults[i].mask) {
+            if (!first) Serial.print(", ");
+            Serial.print(faults[i].name);
+            first = false;
+        }
+    }
+
+    if (first) Serial.print("none");
+    Serial.println();
+}
 //TODO
 //check bridge and then devices
 //see which have faults and print specific messages
 
-void printFaults(const FaultSummary summaries[], const BridgeFaultSummary *bridgeSummary) {
+BmsStatus_t printFaults(const FaultSummary summaries[], const BridgeFaultSummary *bridgeSummary,
+                        const BridgeFaultRegisters *bridgeFaultRegisters, const FaultRegisters *faultRegisters) {
+    if (summaries == nullptr || faultRegisters == nullptr) {
+        return BMS_ERR_PARAM;
+    }
 
-    //check bridge and them devices
+    if (bridgeSummary != nullptr && bridgeFaultRegisters != nullptr && hasAnyFaultBridge(*bridgeSummary)) {
+        Serial.printf("Bridge summary: comm=%d reg=%d power=%d system=%d\n", bridgeSummary->communication,
+                      bridgeSummary->registers, bridgeSummary->power, bridgeSummary->system);
 
-    //checking if faults in caller
-    // size_t faultyDevices = findFaultyDevices(summaries, bridgeSummary);
+        if (bridgeSummary->registers) {
+            printDetailedFaults("FAULT_REG", bridgeFaultRegisters->reg, bridgeFaultRegBits,
+                                sizeof(bridgeFaultRegBits) / sizeof(bridgeFaultRegBits[0]));
+        }
 
-    BridgeFaultRegisters bridgeRegs{};
-    return;
-    // status = handleBridgeFaultSummary(&summary, &regs);
-    // if (status != BMS_OK) {
-    //     Serial.printf("Bridge fault detail read failed: %d\n", (int)status);
-    //     return;
-    // }
+        if (bridgeSummary->system) {
+            printDetailedFaults("FAULT_SYS", bridgeFaultRegisters->sys, bridgeFaultSysBits,
+                                sizeof(bridgeFaultSysBits) / sizeof(bridgeFaultSysBits[0]));
+        }
 
-    // Serial.printf("Bridge COMM1 = 0x%02X\n", regs.comm1);
+        if (bridgeSummary->power) {
+            printDetailedFaults("FAULT_PWR", bridgeFaultRegisters->pwr, bridgeFaultPwrBits,
+                                sizeof(bridgeFaultPwrBits) / sizeof(bridgeFaultPwrBits[0]));
+        }
+
+        if (bridgeSummary->communication) {
+            printDetailedFaults("FAULT_COMM1", bridgeFaultRegisters->comm1, bridgeFaultComm1Bits,
+                                sizeof(bridgeFaultComm1Bits) / sizeof(bridgeFaultComm1Bits[0]));
+            printDetailedFaults("FAULT_COMM2", bridgeFaultRegisters->comm2, bridgeFaultComm2Bits,
+                                sizeof(bridgeFaultComm2Bits) / sizeof(bridgeFaultComm2Bits[0]));
+        }
+    }
+
+    int faultyIndices[NUM_STACK_DEVICES] = {};
+    const size_t faultyDevices = findFaultyDevices(summaries, faultyIndices, NUM_STACK_DEVICES);
+
+    for (size_t dev = 0; dev < faultyDevices; ++dev) {
+        const size_t idx = static_cast<size_t>(faultyIndices[dev]);
+        const FaultSummary &f = summaries[idx];
+
+        Serial.printf("Device %u summary: comm=%d compADC=%d otp=%d temp=%d "
+                      "OVUV=%d power=%d protection=%d system=%d\n",
+                      static_cast<unsigned>(idx + 1), f.communication, f.comparatorADC, f.otp, f.overTempUnderTemp,
+                      f.overVoltageUnderVoltage, f.power, f.protection, f.system);
+
+        if (f.communication) {
+            printDetailedFaults("FAULT_COMM1", faultRegisters->comm1[idx], faultComm1Bits,
+                                sizeof(faultComm1Bits) / sizeof(faultComm1Bits[0]));
+            printDetailedFaults("FAULT_COMM2", faultRegisters->comm2[idx], faultComm2Bits,
+                                sizeof(faultComm2Bits) / sizeof(faultComm2Bits[0]));
+            printDetailedFaults("FAULT_COMM3", faultRegisters->comm3[idx], faultComm3Bits,
+                                sizeof(faultComm3Bits) / sizeof(faultComm3Bits[0]));
+        }
+
+        if (f.otp) {
+            printDetailedFaults("FAULT_OTP", faultRegisters->otp[idx], faultOtpBits,
+                                sizeof(faultOtpBits) / sizeof(faultOtpBits[0]));
+        }
+
+        if (f.system) {
+            printDetailedFaults("FAULT_SYS", faultRegisters->sys[idx], faultSysBits,
+                                sizeof(faultSysBits) / sizeof(faultSysBits[0]));
+        }
+
+        if (f.protection) {
+            printDetailedFaults("FAULT_PROT1", faultRegisters->prot1[idx], faultProt1Bits,
+                                sizeof(faultProt1Bits) / sizeof(faultProt1Bits[0]));
+            printDetailedFaults("FAULT_PROT2", faultRegisters->prot2[idx], faultProt2Bits,
+                                sizeof(faultProt2Bits) / sizeof(faultProt2Bits[0]));
+        }
+
+        if (f.overVoltageUnderVoltage) {
+            printDetailedFaults("FAULT_OV1", faultRegisters->ov1[idx], faultOv1Bits,
+                                sizeof(faultOv1Bits) / sizeof(faultOv1Bits[0]));
+            printDetailedFaults("FAULT_OV2", faultRegisters->ov2[idx], faultOv2Bits,
+                                sizeof(faultOv2Bits) / sizeof(faultOv2Bits[0]));
+            printDetailedFaults("FAULT_UV1", faultRegisters->uv1[idx], faultUv1Bits,
+                                sizeof(faultUv1Bits) / sizeof(faultUv1Bits[0]));
+            printDetailedFaults("FAULT_UV2", faultRegisters->uv2[idx], faultUv2Bits,
+                                sizeof(faultUv2Bits) / sizeof(faultUv2Bits[0]));
+        }
+
+        if (f.overTempUnderTemp) {
+            printDetailedFaults("FAULT_OT", faultRegisters->ot[idx], faultOtBits,
+                                sizeof(faultOtBits) / sizeof(faultOtBits[0]));
+            printDetailedFaults("FAULT_UT", faultRegisters->ut[idx], faultUtBits,
+                                sizeof(faultUtBits) / sizeof(faultUtBits[0]));
+        }
+
+        if (f.comparatorADC) {
+            printDetailedFaults("FAULT_COMP_GPIO", faultRegisters->comp_gpio[idx], faultCompGpioBits,
+                                sizeof(faultCompGpioBits) / sizeof(faultCompGpioBits[0]));
+            printDetailedFaults("FAULT_COMP_VCCB1", faultRegisters->comp_vccb1[idx], faultCompVccb1Bits,
+                                sizeof(faultCompVccb1Bits) / sizeof(faultCompVccb1Bits[0]));
+            printDetailedFaults("FAULT_COMP_VCCB2", faultRegisters->comp_vccb2[idx], faultCompVccb2Bits,
+                                sizeof(faultCompVccb2Bits) / sizeof(faultCompVccb2Bits[0]));
+            printDetailedFaults("FAULT_COMP_VCOW1", faultRegisters->comp_vcow1[idx], faultCompVcow1Bits,
+                                sizeof(faultCompVcow1Bits) / sizeof(faultCompVcow1Bits[0]));
+            printDetailedFaults("FAULT_COMP_VCOW2", faultRegisters->comp_vcow2[idx], faultCompVcow2Bits,
+                                sizeof(faultCompVcow2Bits) / sizeof(faultCompVcow2Bits[0]));
+            printDetailedFaults("FAULT_COMP_CBOW1", faultRegisters->comp_cbow1[idx], faultCompCbow1Bits,
+                                sizeof(faultCompCbow1Bits) / sizeof(faultCompCbow1Bits[0]));
+            printDetailedFaults("FAULT_COMP_CBOW2", faultRegisters->comp_cbow2[idx], faultCompCbow2Bits,
+                                sizeof(faultCompCbow2Bits) / sizeof(faultCompCbow2Bits[0]));
+            printDetailedFaults("FAULT_COMP_CBFET1", faultRegisters->comp_cbfet1[idx], faultCompCbfet1Bits,
+                                sizeof(faultCompCbfet1Bits) / sizeof(faultCompCbfet1Bits[0]));
+            printDetailedFaults("FAULT_COMP_CBFET2", faultRegisters->comp_cbfet2[idx], faultCompCbfet2Bits,
+                                sizeof(faultCompCbfet2Bits) / sizeof(faultCompCbfet2Bits[0]));
+            printDetailedFaults("FAULT_COMP_MISC", faultRegisters->comp_misc[idx], faultCompMiscBits,
+                                sizeof(faultCompMiscBits) / sizeof(faultCompMiscBits[0]));
+        }
+
+        if (f.power) {
+            printDetailedFaults("FAULT_PWR1", faultRegisters->pwr1[idx], faultPwr1Bits,
+                                sizeof(faultPwr1Bits) / sizeof(faultPwr1Bits[0]));
+            printDetailedFaults("FAULT_PWR2", faultRegisters->pwr2[idx], faultPwr2Bits,
+                                sizeof(faultPwr2Bits) / sizeof(faultPwr2Bits[0]));
+            printDetailedFaults("FAULT_PWR3", faultRegisters->pwr3[idx], faultPwr3Bits,
+                                sizeof(faultPwr3Bits) / sizeof(faultPwr3Bits[0]));
+        }
+    }
+
+    return BMS_OK;
 }
