@@ -860,11 +860,9 @@ bool setOvThreshold(uint8_t value) {
 
     //preserve each device's mode and lock settings and then set OVUV_GO.
     for (uint8_t addr = 1; addr <= NUM_STACK_DEVICES; ++addr) {
-        const uint8_t ctrl = resp.data[addr][0] | 0x04;
 
-        //TODO - IF I WANT TO SET ROUND ROBIN MODE AFTER SETTING
-        //const uint8_t ctrl = (resp.data[addr][0] & ~0x03u) | 0x05u;
-        // Clear mode bits, set mode to 01 (round robin), and set GO (bit 2).
+        const uint8_t ctrl = (resp.data[addr][0] & ~0x03u) | 0x05u;
+        //clear mode bits, set mode to 01 (round robin), and set GO (bit 2).
 
         if (!bqWrite1(SINGLE_WRITE_VAL, addr, OVUV_CTRL, ctrl)) {
             Serial.printf("Writing OVUV_CTRL failed for device %u\n", addr);
@@ -922,9 +920,24 @@ bool setUvThreshold(uint8_t value) {
 //do we have code to start OVUV and OTUT comparators?
 
 bool setOtUtThreshold(uint8_t overTemp, uint8_t underTemp) {
+    bool tsrefEnabled[NUM_STACK_DEVICES];
+    bool disabled = false;
+
+    if (readTsrefStatus(tsrefEnabled) == BMS_OK) {
+        for (uint8_t i = 0; i < NUM_STACK_DEVICES; ++i) {
+            Serial.printf("Device %u TSREF: %s\n", i + 1, tsrefEnabled[i] ? "enabled" : "disabled");
+            disabled = tsrefEnabled[i] ? false : true;
+        }
+    }
+
+    if (disabled) {
+        Serial.printf("Unable to set OTUT threshold - TSREF disabled for one of the devices.\n");
+        return false;
+    }
+
     uint8_t otutValue = ((underTemp & 0x07) << 5) | (overTemp & 0x1F);
 
-    if (!bqWrite(STACK_WRITE_VAL, 0, OTUT_THRESH, &otutValue, 1)) {
+    if (!bqWrite1(STACK_WRITE_VAL, 0, OTUT_THRESH, otutValue)) {
         Serial.println("Writing OTUT_THRESH failed");
         return false;
     }
@@ -944,13 +957,11 @@ bool setOtUtThreshold(uint8_t overTemp, uint8_t underTemp) {
         }
     }
 
-    //preserve each device's mode and lock settings and then set OVUV_GO.
+    //set OTUT_GO.
     for (uint8_t addr = 1; addr <= NUM_STACK_DEVICES; ++addr) {
-        const uint8_t ctrl = resp.data[addr][0] | 0x04; //OTUT_GO
 
-        //TODO - IF I WANT TO SET ROUND ROBIN MODE AFTER SETTING
-        //const uint8_t ctrl = (resp.data[addr][0] & ~0x03u) | 0x05u;
-        // Clear mode bits, set mode to 01 (round robin), and set GO (bit 2).
+        const uint8_t ctrl = (resp.data[addr][0] & ~0x03u) | 0x05u;
+        //clear mode bits, set mode to 01 (round robin), and set GO (bit 2).
 
         if (!bqWrite1(SINGLE_WRITE_VAL, addr, OTUT_CTRL, ctrl)) {
             Serial.printf("Writing OTUT_CTRL failed for device %u\n", addr);
@@ -959,4 +970,32 @@ bool setOtUtThreshold(uint8_t overTemp, uint8_t underTemp) {
     }
 
     return true;
+}
+
+bool enableTsref() {
+    constexpr uint8_t TSREF_EN = 0x01;
+
+    if (!bqWrite1(STACK_WRITE_VAL, 0, CONTROL2, TSREF_EN)) {
+        Serial.println("Writing CONTROL2 to enable TSREF failed");
+        return false;
+    }
+
+    delay(2); //datasheet requires at least 1.35 ms before the next command.
+    return true;
+}
+
+BmsStatus_t readTsrefStatus(bool enabled[]) {
+    if (enabled == nullptr) return BMS_ERR_PARAM;
+
+    BmsStatus_t status = bqRead(STACK_READ_VAL, 0, CONTROL2, 1, NUM_STACK_DEVICES, &resp, 20);
+
+    if (status != BMS_OK) return status;
+
+    for (uint8_t addr = 1; addr <= NUM_STACK_DEVICES; ++addr) {
+        if (!resp.valid[addr]) return BMS_ERR_TIMEOUT;
+
+        enabled[addr - 1] = (resp.data[addr][0] & 0x01) != 0;
+    }
+
+    return BMS_OK;
 }

@@ -91,6 +91,8 @@ void readVoltages();
 void readTemps();
 void readFaultFlags();
 void rebalanceVoltages();
+bool enableTsref();
+BmsStatus_t readTsrefStatus(bool enabled[]);
 
 // ---------------------------------------------------------------------------
 // Message checking
@@ -146,6 +148,7 @@ bool setOtUtThreshold(uint8_t overTemp, uint8_t underTemp);
 #define OTUT_THRESH 0x000B
 #define OVUV_CTRL 0x032C
 #define OTUT_CTRL 0x032D
+#define CONTROL2 0x030A
 
 typedef enum {
     FAULT_PWR,

@@ -67,8 +67,11 @@ void setup() {
     addrOk = bq_auto_address();
     Serial.printf("bq_auto_address(): %s\n", addrOk ? "PASS" : "FAIL");
 
+    if (!enableTsref()) Serial.printf("TSREF enabling failed.\n");
+
     if (!setOvThreshold(0x22)) Serial.printf("OV threshold setting failed.\n"); //OV threshold set to 4175 mV
     if (!setUvThreshold(0x10)) Serial.printf("UV threshold setting failed.\n"); //UV threshold set to 2000 mV
+    //if(!setOtUtThreshold()) Serial.printf("UV threshold setting failed.\n");  //OTUT currently set to default value
 
     spiCan.init();
 
