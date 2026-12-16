@@ -98,7 +98,15 @@ void rebalanceVoltages();
 void markOk(Meas m);
 void resetAll();
 bool commLost();
-// ---------------------------------------------------------------------------ù
+
+// ---------------------------------------------------------------------------
+// Thresholds setting
+// ---------------------------------------------------------------------------
+bool setUvThreshold(uint8_t value);
+bool setOvThreshold(uint8_t value);
+bool setOtUtThreshold(uint8_t overTemp, uint8_t underTemp);
+
+// ---------------------------------------------------------------------------
 // Faults
 // ---------------------------------------------------------------------------
 #define REG_FAULT_SUMMARY 0x052D

@@ -67,6 +67,8 @@ void setup() {
     addrOk = bq_auto_address();
     Serial.printf("bq_auto_address(): %s\n", addrOk ? "PASS" : "FAIL");
 
+    // if(!setOvThreshold())
+
     spiCan.init();
 
     while (!spiCan.begin()) {
