@@ -710,9 +710,6 @@ void printDetailedFaults(const char *registerName, uint8_t value, const FaultBit
     if (first) Serial.print("none");
     Serial.println();
 }
-//TODO
-//check bridge and then devices
-//see which have faults and print specific messages
 
 BmsStatus_t printFaults(const FaultSummary summaries[], const BridgeFaultSummary *bridgeSummary,
                         const BridgeFaultRegisters *bridgeFaultRegisters, const FaultRegisters *faultRegisters) {
@@ -837,4 +834,129 @@ BmsStatus_t printFaults(const FaultSummary summaries[], const BridgeFaultSummary
     }
 
     return BMS_OK;
+}
+
+/* OVUV/OTUT THRESHOLD SETTING */
+bool setOvThreshold(uint8_t value) {
+    if (!bqWrite(STACK_WRITE_VAL, 0, OV_THRESH, &value, 1)) {
+        Serial.println("Writing OV_THRESH failed");
+        return false;
+    }
+
+    const BmsStatus_t status = bqRead(STACK_READ_VAL, 0, OVUV_CTRL, 1, NUM_STACK_DEVICES, &resp, 20);
+
+    if (status != BMS_OK) {
+        Serial.printf("Reading OVUV_CTRL failed: status %d\n", status);
+        return false;
+    }
+
+    //check all 12 replies before triggering any device
+    for (uint8_t addr = 1; addr <= NUM_STACK_DEVICES; ++addr) {
+        if (!resp.valid[addr]) {
+            Serial.printf("Missing OVUV_CTRL reply from device %u\n", addr);
+            return false;
+        }
+    }
+
+    //preserve each device's mode and lock settings and then set OVUV_GO.
+    for (uint8_t addr = 1; addr <= NUM_STACK_DEVICES; ++addr) {
+        const uint8_t ctrl = resp.data[addr][0] | 0x04;
+
+        //TODO - IF I WANT TO SET ROUND ROBIN MODE AFTER SETTING
+        //const uint8_t ctrl = (resp.data[addr][0] & ~0x03u) | 0x05u;
+        // Clear mode bits, set mode to 01 (round robin), and set GO (bit 2).
+
+        if (!bqWrite1(SINGLE_WRITE_VAL, addr, OVUV_CTRL, ctrl)) {
+            Serial.printf("Writing OVUV_CTRL failed for device %u\n", addr);
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool setUvThreshold(uint8_t value) {
+    if (!bqWrite(STACK_WRITE_VAL, 0, UV_THRESH, &value, 1)) {
+        Serial.println("Writing UV_THRESH failed");
+        return false;
+    }
+
+    const BmsStatus_t status = bqRead(STACK_READ_VAL, 0, OVUV_CTRL, 1, NUM_STACK_DEVICES, &resp, 20);
+
+    if (status != BMS_OK) {
+        Serial.printf("Reading OVUV_CTRL failed: status %d\n", status);
+        return false;
+    }
+
+    //check all 12 replies before triggering any device
+    for (uint8_t addr = 1; addr <= NUM_STACK_DEVICES; ++addr) {
+        if (!resp.valid[addr]) {
+            Serial.printf("Missing OVUV_CTRL reply from device %u\n", addr);
+            return false;
+        }
+    }
+
+    //preserve each device's mode and lock settings and then set OVUV_GO.
+    for (uint8_t addr = 1; addr <= NUM_STACK_DEVICES; ++addr) {
+        const uint8_t ctrl = resp.data[addr][0] | 0x04;
+
+        if (!bqWrite1(SINGLE_WRITE_VAL, addr, OVUV_CTRL, ctrl)) {
+            Serial.printf("Writing OVUV_CTRL failed for device %u\n", addr);
+            return false;
+        }
+    }
+
+    return true;
+}
+
+//Ensure TSREF is enabled
+
+// The OT and UT thresholds set by OTUT_THRESH[OT_THR4:0] and OTUT_THRESH[UT_THR2:0] bits are the
+// same for all active GPIO inputs. The active GPIO inputs are defined by the GPIO_CONFn[GPIO*2:0] (where n =
+// 1 to 4, * = 1 to 8 for the corresponding GPIO input). The GPIO has to be configured as ADC and OTUT inputs to
+// be considered as active GPIO inputs for the OTUT protectors.
+
+// MCU ensures TSREF is enabled before starting the OTUT protectors. Failing to do so, the OTUT protectors will
+// flag all OT and UT faults on all GPIO inputs as an indication of abnormal detection.
+
+//do we have code to start OVUV and OTUT comparators?
+
+bool setOtUtThreshold(uint8_t overTemp, uint8_t underTemp) {
+    uint8_t otutValue = ((underTemp & 0x07) << 5) | (overTemp & 0x1F);
+
+    if (!bqWrite(STACK_WRITE_VAL, 0, OTUT_THRESH, &otutValue, 1)) {
+        Serial.println("Writing OTUT_THRESH failed");
+        return false;
+    }
+
+    const BmsStatus_t status = bqRead(STACK_READ_VAL, 0, OTUT_CTRL, 1, NUM_STACK_DEVICES, &resp, 20);
+
+    if (status != BMS_OK) {
+        Serial.printf("Reading OTUT_CTRL failed: status %d\n", status);
+        return false;
+    }
+
+    //check all 12 replies before triggering any device
+    for (uint8_t addr = 1; addr <= NUM_STACK_DEVICES; ++addr) {
+        if (!resp.valid[addr]) {
+            Serial.printf("Missing OTUT_CTRL reply from device %u\n", addr);
+            return false;
+        }
+    }
+
+    //preserve each device's mode and lock settings and then set OVUV_GO.
+    for (uint8_t addr = 1; addr <= NUM_STACK_DEVICES; ++addr) {
+        const uint8_t ctrl = resp.data[addr][0] | 0x04; //OTUT_GO
+
+        //TODO - IF I WANT TO SET ROUND ROBIN MODE AFTER SETTING
+        //const uint8_t ctrl = (resp.data[addr][0] & ~0x03u) | 0x05u;
+        // Clear mode bits, set mode to 01 (round robin), and set GO (bit 2).
+
+        if (!bqWrite1(SINGLE_WRITE_VAL, addr, OTUT_CTRL, ctrl)) {
+            Serial.printf("Writing OTUT_CTRL failed for device %u\n", addr);
+            return false;
+        }
+    }
+
+    return true;
 }

@@ -101,7 +101,6 @@ bool commLost();
 // ---------------------------------------------------------------------------ù
 // Faults
 // ---------------------------------------------------------------------------
-//TODO define all the faults registers
 #define REG_FAULT_SUMMARY 0x052D
 
 #define REG_FAULT_COMM1 0x0530
@@ -133,6 +132,12 @@ bool commLost();
 #define REG_FAULT_PWR1 0x0552
 #define REG_FAULT_PWR2 0x0553
 #define REG_FAULT_PWR3 0x0554
+
+#define OV_THRESH 0x0009
+#define UV_THRESH 0x000A
+#define OTUT_THRESH 0x000B
+#define OVUV_CTRL 0x032C
+#define OTUT_CTRL 0x032D
 
 typedef enum {
     FAULT_PWR,
