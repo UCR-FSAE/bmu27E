@@ -44,6 +44,7 @@ void run_fsm(CurrentState &curSt, const Inputs &in, Outputs &out) {
             if (checkAnyFault(summary, &bridgeSummary)) {
 
                 handleFaultSummary(summary, &registers);
+                printFaults(summary, &bridgeSummary, &bridgeRegisters, &registers);
 
                 next_state(curSt, FAULT);
                 break;
