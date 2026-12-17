@@ -31,6 +31,15 @@ constexpr float voltsAtNominalAboveZero = 0.800f;
 precalculated reciprocal of SN */
 constexpr float ampsPerVolt = nominalA / voltsAtNominalAboveZero;
 
+// Number of samples to average for current reading
+constexpr unsigned averageSamples = 10;
+static_assert(averageSamples > 0, "Current average needs at least one sample");
+
+/* 
+Near-ground cutoff (0.1 V at the sensor)
+Validate on the board w/ appropriate value*/
+constexpr float disconnectBelowA = (0.1f - zeroVolts) * ampsPerVolt;
+
 // SI conversion
 constexpr float voltsPerMillivolt = 0.001f;
 }  // namespace current_constants
