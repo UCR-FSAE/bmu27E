@@ -24,7 +24,8 @@ extern bool temp_missing;
 // ---------------------------------------------------------------------------
 // Replies stored by the device address inside each reply
 // (0 = BQ79600, 1..N = BQ79616s).
-typedef struct {
+typedef struct
+{
     uint8_t data[BQ_MAX_DEVICES][BQ_MAX_RESP_BYTES];
     bool    valid[BQ_MAX_DEVICES];
     int     num_valid;
@@ -47,11 +48,11 @@ extern BQVoltageReadings voltageReadings;
 
 typedef enum {
     BMS_OK = 0,
-    BMS_ERR_TIMEOUT,    // no response (device asleep, wiring, broken daisy chain)
-    BMS_ERR_CRC,        // response came back but CRC bad -> retry
-    BMS_ERR_INIT,       // wakeup / auto-address / config failed
-    BMS_ERR_FAULT,       // device reports a real fault (OV/UV/OT etc.)
-    BMS_ERR_PARAM       // sending read request, requesting too many or too little bytes 
+    BMS_ERR_TIMEOUT, // no response (device asleep, wiring, broken daisy chain)
+    BMS_ERR_CRC,     // response came back but CRC bad -> retry
+    BMS_ERR_INIT,    // wakeup / auto-address / config failed
+    BMS_ERR_FAULT,   // device reports a real fault (OV/UV/OT etc.)
+    BMS_ERR_PARAM    // sending read request, requesting too many or too little bytes
 } BmsStatus_t;
 
 typedef enum { READ_VOLT, READ_TEMP, READ_FAULT, READ_BRIDGE, READ_COUNT } Meas;
@@ -102,8 +103,8 @@ BmsStatus_t bqRead(uint8_t msgType, uint8_t dev_addr, uint16_t reg_addr, uint8_t
 // ---------------------------------------------------------------------------
 void bq_wake();
 void bqUartInit(); // Call once in setup(). Enlarges the RX buffer for stack reads.
-void wakePing(); // wake ping 
-void bqFlushRx(); // Discard any stale bytes before a new read.
+void wakePing();   // wake ping
+void bqFlushRx();  // Discard any stale bytes before a new read.
 bool bq_auto_address();
 
 // ---------------------------------------------------------------------------
@@ -120,4 +121,87 @@ void rebalanceVoltages();
 void markOk(Meas m);
 void resetAll();
 bool commLost();
+// ---------------------------------------------------------------------------ù
+// Faults
+// ---------------------------------------------------------------------------
+typedef enum
+{
+    FAULT_PWR,
+    FAULT_SYS,
+    FAULT_OVUV,
+    FAULT_OTUT,
+    FAULT_COMM,
+    FAULT_OTP,
+    FAULT_COMP_ADC,
+    FAULT_PROT,
+} FaultGroup;
 
+typedef struct
+{
+    bool protection; //2
+    bool comparatorADC; //10
+    bool otp; //1
+    bool communication; //3
+    bool overTempUnderTemp; //2
+    bool overVoltageUnderVoltage; //4
+    bool system; //1
+    bool power; //3
+} FaultSummary;
+
+typedef struct
+{
+    bool communication;
+    bool registers;
+    bool system;
+    bool power;
+} BridgeFaultSummary;
+
+//check which faults the bridge has 
+//index 0 is not used since it belongs to the bridge
+typedef struct {
+    uint8_t summary[13]; //fault summary
+    uint8_t comm1[13];
+    uint8_t comm2[13];
+    uint8_t comm3[13];
+    uint8_t otp[13];
+    uint8_t sys[13];
+    uint8_t prot1[13];
+    uint8_t prot2[13];
+    uint8_t ov1[13];
+    uint8_t ov2[13];
+    uint8_t uv1[13];
+    uint8_t uv2[13];
+    uint8_t ot[13];
+    uint8_t ut[13];
+    uint8_t comp_gpio[13];
+    uint8_t comp_vccb1[13];
+    uint8_t comp_vccb2[13];
+    uint8_t comp_vcow1[13];
+    uint8_t comp_vcow2[13];
+    uint8_t comp_cbow1[13];
+    uint8_t comp_cbow2[13];
+    uint8_t comp_cbfet1[13];
+    uint8_t comp_cbfet2[13];
+    uint8_t comp_misc[13];
+    uint8_t pwr1[13];
+    uint8_t pwr2[13];
+    uint8_t pwr3[13];
+}FaultRegisters; 
+
+typedef struct 
+{
+    uint8_t reg;
+    uint8_t sys;
+    uint8_t pwr;
+    uint8_t comm1;
+    uint8_t comm2;
+}BridgeFaultRegisters;
+
+
+FaultSummary decodeFaultSummary(uint8_t summary); //decodes the 8 bits summary into a boolean struct
+BridgeFaultSummary decodeBridgeFaultSummary(uint8_t summary);
+BmsStatus_t readFaultSummary(FaultSummary summary[]); //reads summaries from all 12 BQ
+BmsStatus_t readBridgeFaultSummary(BridgeFaultSummary *summary); //reads bridge's summary
+bool checkAnyFault(FaultSummary summary[], BridgeFaultSummary *bridgeSummary); //checks if there's any fault in the summaries
+BmsStatus_t handleFaultSummary(FaultSummary *summary, FaultRegisters *registers); //in case a fault is true reads through the corresponding registers  
+BmsStatus_t handleBridgeFaultSummary(BridgeFaultSummary *summary, BridgeFaultRegisters *registers);   
