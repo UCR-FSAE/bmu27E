@@ -10,6 +10,16 @@
 #include "bq_constants.h"
 
 // ---------------------------------------------------------------------------
+// Temperatrue
+// ---------------------------------------------------------------------------
+// global array storing temps of all 12 cells
+extern float cell_temps[12];
+
+//bools to track rule violations
+extern bool temp_overheat;
+extern bool temp_missing;
+
+// ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 // Replies stored by the device address inside each reply
@@ -110,3 +120,4 @@ void rebalanceVoltages();
 void markOk(Meas m);
 void resetAll();
 bool commLost();
+
