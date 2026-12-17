@@ -919,7 +919,7 @@ bool setUvThreshold(uint8_t value) {
 
 //do we have code to start OVUV and OTUT comparators?
 
-bool setOtUtThreshold(uint8_t overTemp, uint8_t underTemp) {
+bool setOtUtThreshold(const uint8_t tempValue) {
     bool tsrefEnabled[NUM_STACK_DEVICES];
     bool disabled = false;
 
@@ -935,9 +935,7 @@ bool setOtUtThreshold(uint8_t overTemp, uint8_t underTemp) {
         return false;
     }
 
-    uint8_t otutValue = ((underTemp & 0x07) << 5) | (overTemp & 0x1F);
-
-    if (!bqWrite1(STACK_WRITE_VAL, 0, OTUT_THRESH, otutValue)) {
+    if (!bqWrite1(STACK_WRITE_VAL, 0, OTUT_THRESH, tempValue)) {
         Serial.println("Writing OTUT_THRESH failed");
         return false;
     }

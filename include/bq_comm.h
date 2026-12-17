@@ -106,7 +106,7 @@ bool commLost();
 // ---------------------------------------------------------------------------
 bool setUvThreshold(uint8_t value);
 bool setOvThreshold(uint8_t value);
-bool setOtUtThreshold(uint8_t overTemp, uint8_t underTemp);
+bool setOtUtThreshold(uint8_t tempValue);
 
 // ---------------------------------------------------------------------------
 // Faults
