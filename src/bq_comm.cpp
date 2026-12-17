@@ -330,9 +330,10 @@ void readVoltages() {
     //TODO: do it.    
 }
 
-void readTemps() {
-    //TODO: read like a book.
-}
+// ---=== commenting out. replaced with logic in temps.cpp
+// void readTemps() {
+//     //TODO: read like a book.
+// }
 
 void readFaultFlags() {
     //double check faults that get sent

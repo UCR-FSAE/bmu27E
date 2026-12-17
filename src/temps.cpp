@@ -4,6 +4,25 @@
 
 #include "bq_comm.h"
 
+/* ---=== TODO
+DONE: remove one of the readTemps() func.s
+	- removed the empty version in bqcomm.cpp
+DONE: rename "measOK()" reference to "markOK()"
+DONE: change timeout from 100ms to 5ms
+TODO: initialize temps to NaN and temp_missing to True. don't trust readings until after first read.
+
+TODO: check for over/under voltage. assume anything outside 0.2V-4.8V is bad (missing)
+TODO: if TSREF is over 5V, treat as missing.
+
+TODO: 8 thermistors per chip, read from all of them.
+		- cell_temps should be 2d, "cell_temps[12][8]"
+		- stack read everything once. 
+		- 18 bytes starting from 0x058C
+			- 0:1 = TSREF
+			- 2:17 = GPIO1 to GPIO8
+*/
+
+
 /* ---=== STEINHART NUMBERS
 STEIN_<A-C> = based on thermistor material/manufacturing process. likely different for the current thermistor?
 R_CONST = known fixed pullup resistor between TSREF and GPIO. old therm said 10k ohms, might be different now?
@@ -78,13 +97,13 @@ void readTemps(){
 	temp_missing = false;
 
  	// read from gpio and tsref registers & markOk. Ignore 1st decvice (master)
-	if(bqRead(STACK_READ_VAL, 0, 0x058E, 2, NUM_STACK_DEVICES, &response, 100) != BMS_OK){temp_missing = true; return;}
+	if(bqRead(STACK_READ_VAL, 0, 0x058E, 2, NUM_STACK_DEVICES, &response, 5) != BMS_OK){temp_missing = true; return;}
 	for(int i = 1; i <= NUM_STACK_DEVICES; i++){
 		gpio_valid[i] = response.valid[i];
 		gpio_raw[i] = (uint16_t)((response.data[i][0] << 8) | response.data[i][1]);
 	}
 	
-	if(bqRead(STACK_READ_VAL, 0, 0x058C, 2, NUM_STACK_DEVICES, &response, 100) != BMS_OK){temp_missing = true; return;}
+	if(bqRead(STACK_READ_VAL, 0, 0x058C, 2, NUM_STACK_DEVICES, &response, 5) != BMS_OK){temp_missing = true; return;}
 	for(int i = 1; i <= NUM_STACK_DEVICES; i++){
 		tsref_valid[i] = response.valid[i];
 		tsref_raw[i] = (uint16_t)((response.data[i][0] << 8) | response.data[i][1]);
@@ -101,5 +120,5 @@ void readTemps(){
 		else if(cell_temps[i-1] > TEMP_MAX_C){temp_overheat = true;}
 	}
 
-	if(!temp_missing){measOk(READ_TEMP);}
+	if(!temp_missing){markOk(READ_TEMP);}
 }
