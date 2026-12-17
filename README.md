@@ -22,3 +22,6 @@ Current Sense:
     0.80 V                Voltage above zero-current offset
     ↓ × ampsPerVolt
     100 A                 Calculated current
+  3. CurrentFilter averages the current readings across an arbitrary sized buffer (size def in constants), updating global bms input 'current'. The CurrentReading struct has two return values; float .averageA and bool 
+  .disconnectFault. 
+  
