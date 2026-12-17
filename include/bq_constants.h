@@ -30,6 +30,9 @@
 
 #endif
 
+// Cell configuration retained from the voltage reader; confirm against CMU wiring.
+#define BQ_CELLS_PER_DEVICE 10
+
 // ---------------------------------------------------------------------------
 // Message type definitions (command byte upper nibble)
 // ---------------------------------------------------------------------------

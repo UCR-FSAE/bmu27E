@@ -23,6 +23,18 @@ typedef struct {
 
 extern BqResponse resp;
 
+struct BQVoltageReadings {
+    // Rows follow stack addresses 1..N; columns run from VCELL10 down to VCELL1.
+    uint16_t cellVoltages_mV[NUM_STACK_DEVICES][BQ_CELLS_PER_DEVICE];
+    uint32_t totalPackVoltage_mV;
+    uint16_t minCellVoltage_mV;
+    uint16_t maxCellVoltage_mV;
+    // False after a failed read; values retain the last complete reading.
+    bool valid;
+};
+
+extern BQVoltageReadings voltageReadings;
+
 typedef enum {
     BMS_OK = 0,
     BMS_ERR_TIMEOUT,    // no response (device asleep, wiring, broken daisy chain)

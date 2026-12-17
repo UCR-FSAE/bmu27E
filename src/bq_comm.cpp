@@ -13,6 +13,7 @@
 
 // global response object
 BqResponse resp;
+BQVoltageReadings voltageReadings = {};
 uint32_t last_resp[READ_COUNT];
 bool stack_addressed = false;
 
@@ -320,7 +321,44 @@ bool commLost() {
 // ---------------------------------------------------------------------------
 
 void readVoltages() {
-    //TODO: do it.    
+    voltageReadings.valid = false;
+
+    // VCELL16 starts at 0x0568; read VCELL10 through VCELL1 for ten-cell CMUs.
+    const uint16_t startRegister = 0x0568 + (16 - BQ_CELLS_PER_DEVICE) * 2;
+    BmsStatus_t st = bqRead(STACK_READ_VAL, 0, startRegister,
+                            BQ_CELLS_PER_DEVICE * 2, NUM_STACK_DEVICES, &resp, 20);
+    if (st != BMS_OK) {
+        Serial.printf("Cell voltage read failed: status %d\n", (int)st);
+        return;
+    }
+
+    BQVoltageReadings next = {};
+    next.minCellVoltage_mV = UINT16_MAX;
+    for (int addr = 1; addr <= NUM_STACK_DEVICES; addr++) {
+        if (!resp.valid[addr]) {
+            Serial.println("Cell voltage read missing a stack device");
+            return;
+        }
+
+        for (int cell = 0; cell < BQ_CELLS_PER_DEVICE; cell++) {
+            int16_t raw = (resp.data[addr][cell * 2] << 8) |
+                           resp.data[addr][cell * 2 + 1];
+            if (raw < 0) {
+                Serial.println("Cell voltage invalid");
+                return;
+            }
+
+            uint16_t mV = (uint32_t)raw * 19073 / 100000; // 190.73 uV per count
+            next.cellVoltages_mV[addr - 1][cell] = mV;
+            next.totalPackVoltage_mV += mV;
+            if (mV < next.minCellVoltage_mV) next.minCellVoltage_mV = mV;
+            if (mV > next.maxCellVoltage_mV) next.maxCellVoltage_mV = mV;
+        }
+    }
+
+    next.valid = true;
+    voltageReadings = next;
+    markOk(READ_VOLT);
 }
 
 void readTemps() {
