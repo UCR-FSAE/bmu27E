@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include "ESP32_CAN.h"
 #include "SPI_CAN.h"
+#include "current_sense.h"
 #include "fsm.h"
 #include "bq_comm.h"
 
@@ -20,6 +21,7 @@ static CAN_message_t CAN_outMsg2;
 // ------------- BMS Types -------------
 CurrentState    curState;
 Inputs          in;
+static CurrentFilter currentFilter; // Current (in Amps) not current as in present time lol
 Outputs         out;
 
 // Registers used for verification
@@ -73,6 +75,7 @@ void setup() {
 }
 
 void loop() {
+    in.current = currentFilter.update(readCurrentA()); // Read current in Amps and update the filter
     unsigned long now = millis();
     if (now - prevMillis >= 500) {
         prevMillis = now;
