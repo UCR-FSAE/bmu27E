@@ -13,7 +13,7 @@
 // Temperatrue
 // ---------------------------------------------------------------------------
 // global array storing temps of all 12 cells
-extern float cell_temps[12];
+extern float cell_temps[12][8];
 
 //bools to track rule violations
 extern bool temp_overheat;
