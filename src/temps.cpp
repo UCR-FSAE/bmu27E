@@ -89,6 +89,7 @@ void readTemps(){
 	bool valid_read[BQ_MAX_DEVICES];
 
 	// --- clear cell_temps of old values
+	// assume all temps missing by default, missing readings tracked with a NAN value
 	for(int i = 0; i < NUM_STACK_DEVICES; i++){
 		for(int j = 0; j < 8; j++)
 		cell_temps[i][j] = NAN;
@@ -104,12 +105,15 @@ void readTemps(){
 	if(bqRead(STACK_READ_VAL, 0, 0x058C, 18, NUM_STACK_DEVICES, &response, 5) != BMS_OK){temp_missing = true; /*return;*/}
 	for(int i = 1; i <= NUM_STACK_DEVICES; i++){
 		valid_read[i] = response.valid[i];
-		tsref_raw[i] = (uint16_t)((response.data[i][0] << 8) | response.data[i][1]);			
 
-		int k = 0;
-		for(int j = 2; j < 18; j+= 2){
-			gpio_raw[i][k] = (uint16_t)((response.data[i][j] << 8) | response.data[i][j+1]);
-			k++;
+		if(valid_read[i]){
+			tsref_raw[i] = (uint16_t)((response.data[i][0] << 8) | response.data[i][1]);			
+
+			int k = 0;
+			for(int j = 2; j < 18; j+= 2){
+				gpio_raw[i][k] = (uint16_t)((response.data[i][j] << 8) | response.data[i][j+1]);
+				k++;
+			}
 		}
 	}
 	
