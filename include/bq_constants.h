@@ -57,6 +57,10 @@
 #define REG_CONTROL1           0x0309   // bit0 ADDR_WR, bit5 SEND_WAKE (600)
 #define REG_OTP_ECC_DATAIN1    0x0343   // ECC_DATA1..8: DLL sync dummy write/read
 
+#define REG_DIR1_ADDR          0x0307   // reverse-direction address (BQ79600 DS Table 7-10 step 8)
+#define CONTROL1_DIR_SEL       0x80     // CONTROL1 bit 7 (BQ79616 DS 7.5.4.3.11)
+#define DIR_SETTLE_US          200      // DS needs >= 100 us after changing DIR_SEL (BQ79600 DS 7.3.2.3)
+
 #define COMM_CTRL_BASE         0x00
 #define COMM_CTRL_STACK_DEV    0x02
 #define COMM_CTRL_TOP_STACK    0x01

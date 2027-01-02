@@ -101,5 +101,5 @@ void readTemps(){
 		else if(cell_temps[i-1] > TEMP_MAX_C){temp_overheat = true;}
 	}
 
-	if(!temp_missing){measOk(READ_TEMP);}
+	if(!temp_missing){markOk(READ_TEMP);}
 }

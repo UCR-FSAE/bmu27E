@@ -520,6 +520,72 @@ void bq_wake()
     delay(STACK_WAKE_MS); // wake tone ripples through all stack devices
 }
 
+// Stack-read an address register; every device should report its own address.
+static bool verifyStackAddr(uint16_t reg, const char *label) {
+    BmsStatus_t st = bqRead(STACK_READ_VAL, 0, reg, 1, NUM_STACK_DEVICES, &resp, 20);
+    bool ok = (st == BMS_OK);
+    if (!ok) {
+        Serial.printf("[BQ] %s read failed: status %d (%d/%d replies, %d CRC errors)\n",
+                      label, (int)st, resp.num_valid, NUM_STACK_DEVICES, resp.crc_errors);
+    }
+    for (int a = 1; a <= NUM_STACK_DEVICES; a++) {
+        bool good = resp.valid[a] && (resp.data[a][0] & 0x3F) == a;
+        Serial.printf("[BQ] %s device %d: %s\n", label, a, good ? "OK" : "MISSING/WRONG");
+        ok &= good;
+    }
+    return ok;
+}
+
+// Change direction on the bridge only. flush() makes sure the frame has
+// left the UART before the settle delay starts.
+static void setBridgeDir(bool reverse) {
+    bqWrite1(SINGLE_WRITE_VAL, 0, REG_CONTROL1, reverse ? CONTROL1_DIR_SEL : 0x00);
+    UART_SERIAL.flush();
+    delayMicroseconds(DIR_SETTLE_US);
+}
+
+// Change direction on the bridge and every stack device, then clear the old
+// top of stack, which would otherwise block frames going the new way.
+static void setChainDir(bool reverse) {
+    setBridgeDir(reverse);
+    bqWrite1(BROAD_WRITE_REVERSE, 0, REG_CONTROL1, reverse ? CONTROL1_DIR_SEL : 0x00);
+    UART_SERIAL.flush();
+    delayMicroseconds(DIR_SETTLE_US);
+    bqWrite1(BROAD_WRITE_VAL, 0, REG_COMM_CTRL, COMM_CTRL_STACK_DEV);   // Table 7-10 step 6
+}
+
+// Assign DIR1_ADDR (BQ79600 DS Table 7-10 steps 5-12, SDR section 9).
+// Expects the devices to be active and forward-addressed already.
+static bool bq_reverse_address() {
+    setChainDir(true);                                                  // steps 2, 5, 6
+
+    // Step 7: start auto-addressing; 0x81 keeps DIR_SEL = 1 (SDR 9.1 step 3)
+    bqWrite1(BROAD_WRITE_VAL, 0, REG_CONTROL1, CONTROL1_DIR_SEL | CONTROL1_ADDR_WR);
+
+    // Step 8: bridge = 0, then the 616s count 1..N from the far end
+    for (uint8_t a = 0; a < TOTAL_DEVICES; a++) {
+        bqWrite1(BROAD_WRITE_VAL, 0, REG_DIR1_ADDR, a);
+    }
+
+    // Steps 9-10: all stack devices, then reverse address N becomes top of stack.
+    // That is the device physically closest to the bridge in forward.
+    bqWrite1(BROAD_WRITE_VAL, 0, REG_COMM_CTRL, COMM_CTRL_STACK_DEV);
+    bqWrite1(SINGLE_WRITE_VAL, NUM_STACK_DEVICES, REG_COMM_CTRL,
+             COMM_CTRL_STACK_DEV | COMM_CTRL_TOP_STACK);
+
+    // Step 12: verify (bridge check, step 13, was already done going forward)
+    return verifyStackAddr(REG_DIR1_ADDR, "rev");
+}
+
+// Return to forward. DIR0_ADDR is kept, so no re-addressing is needed (SDR 9).
+// TODO: verify on hardware. TI only documents the reverse broadcast with 0x80.
+static bool bq_restore_forward() {
+    setChainDir(false);
+    bqWrite1(SINGLE_WRITE_VAL, NUM_STACK_DEVICES, REG_COMM_CTRL,
+             COMM_CTRL_STACK_DEV | COMM_CTRL_TOP_STACK);
+    return verifyStackAddr(REG_DIR0_ADDR, "fwd");
+}
+
 bool bq_auto_address()
 {
     static_assert(TOTAL_DEVICES == NUM_STACK_DEVICES + 1, "TOTAL_DEVICES must be bridge + stack devices");
@@ -550,40 +616,33 @@ bool bq_auto_address()
         bqRead(STACK_READ_VAL, 0, REG_OTP_ECC_DATAIN1 + i, 1, NUM_STACK_DEVICES, &resp, 20);
     }
 
-    // Step 7: verify addresses of all 12 stack devices
-    BmsStatus_t st = bqRead(STACK_READ_VAL, 0, REG_DIR0_ADDR, 1, NUM_STACK_DEVICES, &resp, 20);
-    bool ok = (st == BMS_OK);
-    if (st != BMS_OK)
-    {
-        Serial.printf("[BQ] stack addr read failed: status %d (%d/%d replies, %d CRC errors)\n",
-                      (int)st, resp.num_valid, NUM_STACK_DEVICES, resp.crc_errors);
-    }
-    for (int a = 1; a <= NUM_STACK_DEVICES; a++)
-    {
-        bool good = resp.valid[a] && (resp.data[a][0] & 0x3F) == a;
-        Serial.printf("[BQ] device %d: %s\n", a, good ? "OK" : "MISSING/WRONG");
-        ok &= good;
-    }
+        // Step 7: verify forward addresses
+    bool ok = verifyStackAddr(REG_DIR0_ADDR, "fwd");
 
-    // Bridge: not part of a stack read. Datasheet check is DEV_CONF1 (0x2001) == 0x14.
+    // Bridge check, unchanged
     BmsStatus_t stb = bqRead(SINGLE_READ_VAL, 0, REG_DEV_CONF1_600, 1, 1, &resp, 20);
     bool bridgeGood = (stb == BMS_OK) && resp.valid[0] && resp.data[0][0] == 0x14;
-    if (stb != BMS_OK)
-    {
+    if (stb != BMS_OK) {
         Serial.printf("[BQ] bridge read failed: status %d\n", (int)stb);
     }
     Serial.printf("[BQ] device 0 (bridge): %s\n", bridgeGood ? "OK" : "MISSING/WRONG");
     ok &= bridgeGood;
 
-    // Step 8: clear faults latched by the DLL sync
+    // NEW: ring mode. Address the reverse direction, then go back to forward.
+    // Runs even if forward failed, so the log shows both sides.
+    bool revOk = bq_reverse_address();
+    bool fwdOk = bq_restore_forward();
+    Serial.printf("[BQ] ring: reverse %s, back to forward %s\n",
+                  revOk ? "OK" : "FAIL", fwdOk ? "OK" : "FAIL");
+    ok &= revOk && fwdOk;       // any failure means a broken ring at INIT, so FAULT
+
+    // Step 8 (moved): clear the DLL-sync faults and the comm faults from the
+    // direction flips. 0xFF is fine here because nothing is running yet.
     uint8_t ff[2] = {0xFF, 0x7F};                           // bit 7 of FAULT_RST2 is reserved
     bqWrite(STACK_WRITE_VAL, 0, REG_FAULT_RST1, ff, 2);     // 0x331 + 0x332
     bqWrite1(SINGLE_WRITE_VAL, 0, REG_FAULT_RST_600, 0xFF); // bridge 0x2030
 
-    if (ok)
-    {
-        resetAll();
-    }
+    if (ok) { resetAll(); }
     return ok;
 }
 
@@ -594,7 +653,7 @@ bool bq_auto_address()
 // call when bqRead == BMS_OK
 void markOk(Meas m) { last_resp[m] = millis(); }
 
-// call at end of INIT
+// call at end of INIT  
 void resetAll()
 {
     uint32_t now = millis(); //TODO why is now not used 
